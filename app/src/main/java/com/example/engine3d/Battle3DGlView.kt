@@ -474,6 +474,8 @@ private class Battle3DRenderer(
                 accentColor = c.accentColor,
                 hairColor = c.hairColor,
                 weaponAccent = c.weapon.bulletColor,
+                weaponId = c.weapon.id,
+                weaponCategory = c.weapon.category,
                 hairStyle = c.hairStyle,
                 hasGlasses = c.hasGlasses,
                 hasMask = c.hasMask

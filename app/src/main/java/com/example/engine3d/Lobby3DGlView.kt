@@ -120,13 +120,13 @@ private class Lobby3DRenderer : GLSurfaceView.Renderer {
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         gl.initGl()
         gl.setEnvironment(
-            lx = 0.55f,
-            ly = 0.72f,
-            lz = 0.42f,
+            lx = 0.35f,
+            ly = 0.62f,
+            lz = 0.76f,
             fR = 0.15f,
             fG = 0.12f,
             fB = 0.14f,
-            fDensity = 0.018f
+            fDensity = 0.012f
         )
     }
 
@@ -151,9 +151,9 @@ private class Lobby3DRenderer : GLSurfaceView.Renderer {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
         val camX = 0f
-        val camY = 1.65f
-        val camZ = 4.95f
-        Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, 0f, 1.18f, 0f, 0f, 1f, 0f)
+        val camY = 1.56f
+        val camZ = 4.42f
+        Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, 0f, 1.15f, 0f, 0f, 1f, 0f)
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
         gl.beginFrame(camX, camY, camZ)
@@ -189,6 +189,8 @@ private class Lobby3DRenderer : GLSurfaceView.Renderer {
             accentColor = char.accentColor,
             hairColor = char.hairColor,
             weaponAccent = weapon.bulletColor,
+            weaponId = weapon.id,
+            weaponCategory = weapon.category,
             hairStyle = char.hairStyle,
             hasGlasses = char.hasGlasses,
             hasMask = char.hasMask

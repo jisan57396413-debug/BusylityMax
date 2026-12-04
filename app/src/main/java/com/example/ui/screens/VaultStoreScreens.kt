@@ -310,7 +310,10 @@ fun StoreScreen(
                                 weapon = weapon,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(70.dp)
+                                    .height(84.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(NightNavy.copy(alpha = 0.55f))
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
                             )
                             Text(
                                 text = weapon.name,
@@ -412,7 +415,10 @@ fun WeaponArmoryScreen(
                             weapon = weapon,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(68.dp)
+                                .height(86.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(NightNavy.copy(alpha = 0.55f))
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
                         )
                         Text(
                             text = weapon.name,

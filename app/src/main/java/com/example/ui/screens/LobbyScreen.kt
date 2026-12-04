@@ -461,28 +461,29 @@ fun LobbyScreen(
                     horizontalAlignment = Alignment.End
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = TacticalSlate.copy(alpha = 0.88f),
-                        border = BorderStroke(1.dp, equippedWeapon.rarity.color.copy(alpha = 0.6f)),
+                        shape = RoundedCornerShape(14.dp),
+                        color = TacticalSlate.copy(alpha = 0.90f),
+                        border = BorderStroke(1.5.dp, equippedWeapon.rarity.color.copy(alpha = 0.75f)),
                         modifier = Modifier
-                            .width(116.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .width(152.dp)
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable(onClick = onOpenWeapons)
                     ) {
                         Column(
-                            modifier = Modifier.padding(7.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             CartoonWeaponPreview(
                                 weapon = equippedWeapon,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(30.dp)
+                                    .height(50.dp)
                             )
                             Text(
                                 text = equippedWeapon.name,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = TextPrimary,
+                                color = equippedWeapon.rarity.color,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

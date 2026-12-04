@@ -232,24 +232,24 @@ fun LuckRoyaleScreen(
                             featuredPrize.weaponId != null -> {
                                 val weapon = GameCatalog.weaponById(featuredPrize.weaponId)
                                 Surface(
-                                    color = CardSlate.copy(alpha = 0.85f),
-                                    shape = RoundedCornerShape(14.dp),
+                                    color = NightNavy.copy(alpha = 0.88f),
+                                    shape = RoundedCornerShape(16.dp),
                                     border = BorderStroke(2.dp, weapon.rarity.color),
                                     modifier = Modifier
-                                        .width(180.dp)
-                                        .height(95.dp)
+                                        .width(214.dp)
+                                        .height(112.dp)
                                 ) {
                                     CartoonWeaponPreview(
                                         weapon = weapon,
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .padding(10.dp)
+                                            .padding(8.dp)
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text(text = weapon.name, style = MaterialTheme.typography.titleMedium, color = TextPrimary, maxLines = 1)
+                                Text(text = weapon.name, style = MaterialTheme.typography.titleMedium, color = weapon.rarity.color, maxLines = 1)
                                 Text(
-                                    text = "DMG ${weapon.damage} • MAG ${weapon.magSize}",
+                                    text = "DMG ${weapon.damage * weapon.pelletCount} • MAG ${weapon.magSize}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                     color = DiamondCyan
                                 )

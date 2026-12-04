@@ -458,61 +458,101 @@ fun RealisticCharacterCanvas(
         drawCircle(skinShadow, radius = w * 0.022f, center = Offset(cx - headW * 0.51f, headTop + headH * 0.52f))
         drawCircle(skinShadow, radius = w * 0.022f, center = Offset(cx + headW * 0.51f, headTop + headH * 0.52f))
 
-        // Eyes & Eyebrows (or Tactical Shades)
-        val eyeY = headTop + headH * 0.48f
-        if (character.hasGlasses) {
-            // Sleek tactical eyewear
-            drawRoundRect(
-                brush = Brush.horizontalGradient(listOf(highlightCol, Color(0xFF0E1726), highlightCol)),
-                topLeft = Offset(cx - headW * 0.44f, eyeY - headH * 0.09f),
-                size = Size(headW * 0.88f, headH * 0.21f),
-                cornerRadius = CornerRadius(10f, 10f)
+        // Eyes & Eyebrows (Translucent Tactical Shades keep eyes visible!)
+        val eyeY = headTop + headH * 0.47f
+        listOf(-1f, 1f).forEach { dir ->
+            val ex = cx + dir * headW * 0.21f
+            // Subtle eye socket shadow
+            drawOval(
+                color = skinShadow.copy(alpha = 0.55f),
+                topLeft = Offset(ex - headW * 0.135f, eyeY - headH * 0.08f),
+                size = Size(headW * 0.27f, headH * 0.15f)
             )
-            drawRoundRect(
-                color = Color.White.copy(alpha = 0.65f),
-                topLeft = Offset(cx - headW * 0.36f, eyeY - headH * 0.05f),
-                size = Size(headW * 0.25f, headH * 0.04f),
-                cornerRadius = CornerRadius(4f, 4f)
+            // Almond Sclera
+            drawOval(
+                color = Color(0xFFF6F8FC),
+                topLeft = Offset(ex - headW * 0.12f, eyeY - headH * 0.06f),
+                size = Size(headW * 0.24f, headH * 0.115f)
             )
-        } else {
-            // Realistic Eyes & Sharp Eyebrows
-            listOf(-1f, 1f).forEach { dir ->
-                val ex = cx + dir * headW * 0.20f
-                drawOval(
-                    color = Color.White,
-                    topLeft = Offset(ex - headW * 0.11f, eyeY - headH * 0.055f),
-                    size = Size(headW * 0.22f, headH * 0.11f)
-                )
-                drawCircle(
-                    color = Color(0xFF1F2A44),
-                    radius = headW * 0.055f,
-                    center = Offset(ex, eyeY)
-                )
-                drawCircle(
-                    color = Color.White,
-                    radius = headW * 0.018f,
-                    center = Offset(ex - 2f, eyeY - 2f)
-                )
-                drawLine(
-                    color = character.hairColor,
-                    start = Offset(ex - headW * 0.12f, eyeY - headH * 0.10f),
-                    end = Offset(ex + headW * 0.12f, eyeY - headH * 0.13f * dir * 0.4f - headH * 0.08f),
-                    strokeWidth = 3.5f,
-                    cap = StrokeCap.Round
-                )
-            }
+            // Iris & Pupil & Catchlight
+            drawCircle(
+                color = Color(0xFF28466E),
+                radius = headW * 0.062f,
+                center = Offset(ex, eyeY)
+            )
+            drawCircle(
+                color = Color(0xFF0A0D14),
+                radius = headW * 0.032f,
+                center = Offset(ex, eyeY)
+            )
+            drawCircle(
+                color = Color.White,
+                radius = headW * 0.018f,
+                center = Offset(ex - headW * 0.025f, eyeY - headH * 0.02f)
+            )
+            // Sharp Upper Eyelid Line
+            drawArc(
+                color = Color(0xFF1A1822),
+                startAngle = 190f,
+                sweepAngle = 160f,
+                useCenter = false,
+                topLeft = Offset(ex - headW * 0.125f, eyeY - headH * 0.065f),
+                size = Size(headW * 0.25f, headH * 0.10f),
+                style = Stroke(width = 3.2f, cap = StrokeCap.Round)
+            )
+            // Expressive Angled Eyebrow
+            drawLine(
+                color = character.hairColor,
+                start = Offset(ex - headW * 0.13f, eyeY - headH * 0.115f + (if (dir > 0) 2f else -1f)),
+                end = Offset(ex + headW * 0.13f, eyeY - headH * 0.115f + (if (dir < 0) 2f else -1f)),
+                strokeWidth = 4.2f,
+                cap = StrokeCap.Round
+            )
         }
 
-        // Nose bridge shadow
+        if (character.hasGlasses) {
+            // Sleek semi-transparent tactical aviator shades (eyes clearly visible underneath)
+            listOf(-1f, 1f).forEach { dir ->
+                val gx = cx + dir * headW * 0.22f
+                drawRoundRect(
+                    color = Color(0xFF0A1424).copy(alpha = 0.42f),
+                    topLeft = Offset(gx - headW * 0.18f, eyeY - headH * 0.095f),
+                    size = Size(headW * 0.36f, headH * 0.20f),
+                    cornerRadius = CornerRadius(10f, 10f)
+                )
+                drawRoundRect(
+                    color = highlightCol.copy(alpha = 0.9f),
+                    topLeft = Offset(gx - headW * 0.18f, eyeY - headH * 0.095f),
+                    size = Size(headW * 0.36f, headH * 0.20f),
+                    cornerRadius = CornerRadius(10f, 10f),
+                    style = Stroke(width = 2.4f)
+                )
+            }
+            drawLine(
+                color = highlightCol,
+                start = Offset(cx - headW * 0.04f, eyeY - headH * 0.03f),
+                end = Offset(cx + headW * 0.04f, eyeY - headH * 0.03f),
+                strokeWidth = 3f
+            )
+        }
+
+        // Sculpted Nose Bridge, Tip Highlight & Nostrils
         drawLine(
             color = skinShadow,
-            start = Offset(cx, eyeY + headH * 0.04f),
-            end = Offset(cx - 2f, eyeY + headH * 0.20f),
+            start = Offset(cx - 1.5f, eyeY + headH * 0.02f),
+            end = Offset(cx - 2.5f, eyeY + headH * 0.21f),
             strokeWidth = 2.8f,
             cap = StrokeCap.Round
         )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.18f),
+            radius = headW * 0.04f,
+            center = Offset(cx, eyeY + headH * 0.19f)
+        )
+        drawCircle(skinShadow, radius = 2.2f, center = Offset(cx - headW * 0.055f, eyeY + headH * 0.225f))
+        drawCircle(skinShadow, radius = 2.2f, center = Offset(cx + headW * 0.055f, eyeY + headH * 0.225f))
 
-        // Tactical Half-Mask or Mouth
+        // Tactical Half-Mask or Sculpted Realistic Lips & Chin
         if (character.hasMask) {
             val maskPath = Path().apply {
                 moveTo(cx - headW * 0.43f, headTop + headH * 0.62f)
@@ -526,12 +566,39 @@ fun RealisticCharacterCanvas(
             drawPath(path = maskPath, color = Color(0xFF171E2E))
             drawPath(path = maskPath, color = highlightCol, style = Stroke(width = 2.5f))
         } else {
+            val mouthY = headTop + headH * 0.77f
+            val lipShade = Color(0xFF9E5A4C)
+            // Upper Cupid's Bow Lip
+            val upperLip = Path().apply {
+                moveTo(cx - headW * 0.16f, mouthY)
+                quadraticTo(cx - headW * 0.06f, mouthY - headH * 0.042f, cx, mouthY - headH * 0.022f)
+                quadraticTo(cx + headW * 0.06f, mouthY - headH * 0.042f, cx + headW * 0.16f, mouthY)
+                close()
+            }
+            drawPath(upperLip, color = lipShade)
+            // Fuller Lower Lip
+            drawOval(
+                color = Color(0xFFB87062),
+                topLeft = Offset(cx - headW * 0.13f, mouthY),
+                size = Size(headW * 0.26f, headH * 0.052f)
+            )
+            // Crisp Mouth Parting Line
             drawLine(
-                color = Color(0xFF8D5542),
-                start = Offset(cx - headW * 0.14f, headTop + headH * 0.77f),
-                end = Offset(cx + headW * 0.14f, headTop + headH * 0.76f),
-                strokeWidth = 3f,
+                color = Color(0xFF4D221D),
+                start = Offset(cx - headW * 0.15f, mouthY),
+                end = Offset(cx + headW * 0.15f, mouthY),
+                strokeWidth = 2.6f,
                 cap = StrokeCap.Round
+            )
+            // Subtle chin contour shadow
+            drawArc(
+                color = skinShadow.copy(alpha = 0.55f),
+                startAngle = 25f,
+                sweepAngle = 130f,
+                useCenter = false,
+                topLeft = Offset(cx - headW * 0.12f, headTop + headH * 0.85f),
+                size = Size(headW * 0.24f, headH * 0.08f),
+                style = Stroke(width = 2.4f, cap = StrokeCap.Round)
             )
         }
 
@@ -562,7 +629,6 @@ fun RealisticCharacterCanvas(
                 drawPath(hairPath, color = character.hairColor)
             }
             CharacterHairStyle.PONYTAIL -> {
-                // Ponytail flowing behind
                 drawOval(
                     color = character.hairColor,
                     topLeft = Offset(cx + headW * 0.25f, headTop + headH * 0.05f),
@@ -623,38 +689,227 @@ fun CartoonWeaponPreview(
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val cy = h * 0.52f
+        val cy = h * 0.48f
+        val skinGlow = weapon.bulletColor
+        val skinTrim = weapon.rarity.color
+        val darkMetal = Color(0xFF141A24)
+        val steelBrush = Brush.verticalGradient(listOf(Color(0xFF455570), Color(0xFF1E2634), Color(0xFF10151E)))
+        val skinBrush = Brush.horizontalGradient(listOf(skinTrim, skinGlow, skinTrim.copy(alpha = 0.7f)))
 
-        drawRoundRect(
-            color = Color(0xFF222D4A),
-            topLeft = Offset(w * 0.18f, cy - h * 0.14f),
-            size = Size(w * 0.54f, h * 0.24f),
-            cornerRadius = CornerRadius(8f, 8f)
+        // Free Fire Evo/Mythic Radial Aura Glow behind the weapon
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(skinGlow.copy(alpha = 0.36f), skinTrim.copy(alpha = 0.14f), Color.Transparent),
+                center = Offset(w * 0.50f, cy),
+                radius = w * 0.46f
+            ),
+            topLeft = Offset(w * 0.04f, h * 0.06f),
+            size = Size(w * 0.92f, h * 0.88f)
         )
-        drawRoundRect(
-            color = weapon.bulletColor,
-            topLeft = Offset(w * 0.22f, cy - h * 0.08f),
-            size = Size(w * 0.45f, h * 0.09f),
-            cornerRadius = CornerRadius(4f, 4f)
-        )
-        drawRoundRect(
-            color = Color(0xFF8FA4CC),
-            topLeft = Offset(w * 0.70f, cy - h * 0.09f),
-            size = Size(w * 0.22f, h * 0.10f),
-            cornerRadius = CornerRadius(4f, 4f)
-        )
-        drawRoundRect(
-            color = weapon.rarity.color,
-            topLeft = Offset(w * 0.06f, cy - h * 0.10f),
-            size = Size(w * 0.14f, h * 0.22f),
-            cornerRadius = CornerRadius(5f, 5f)
-        )
-        drawRoundRect(
-            color = weapon.bulletColor.copy(alpha = 0.9f),
-            topLeft = Offset(w * 0.42f, cy + h * 0.08f),
-            size = Size(w * 0.10f, h * 0.24f),
-            cornerRadius = CornerRadius(4f, 4f)
-        )
+
+        rotate(degrees = -5f, pivot = Offset(w * 0.5f, cy)) {
+            when {
+                // 1. AWM - CYBER FANG (Long Precision Sniper + Giant 8X Scope + Bipod + Muzzle Brake)
+                weapon.id.contains("awm") || weapon.category == "SNIPER" -> {
+                    // Thumbhole Sniper Stock with Cheek Rest
+                    val stockPath = Path().apply {
+                        moveTo(w * 0.04f, cy - h * 0.05f)
+                        lineTo(w * 0.25f, cy - h * 0.08f)
+                        lineTo(w * 0.26f, cy + h * 0.16f)
+                        lineTo(w * 0.15f, cy + h * 0.22f)
+                        lineTo(w * 0.04f, cy + h * 0.19f)
+                        close()
+                    }
+                    drawPath(stockPath, brush = steelBrush)
+                    drawRoundRect(skinGlow, Offset(w * 0.08f, cy - h * 0.11f), Size(w * 0.12f, h * 0.055f), CornerRadius(4f, 4f))
+
+                    // Pistol Grip & Box Magazine
+                    drawRoundRect(darkMetal, Offset(w * 0.23f, cy + h * 0.06f), Size(w * 0.06f, h * 0.24f), CornerRadius(5f, 5f))
+                    drawRoundRect(skinBrush, Offset(w * 0.35f, cy + h * 0.07f), Size(w * 0.10f, h * 0.17f), CornerRadius(4f, 4f))
+
+                    // Long Chassis Receiver
+                    drawRoundRect(steelBrush, Offset(w * 0.22f, cy - h * 0.09f), Size(w * 0.38f, h * 0.17f), CornerRadius(6f, 6f))
+                    drawRoundRect(skinBrush, Offset(w * 0.26f, cy - h * 0.03f), Size(w * 0.31f, h * 0.06f), CornerRadius(3f, 3f))
+
+                    // Bolt Handle
+                    drawCircle(skinGlow, radius = h * 0.04f, center = Offset(w * 0.31f, cy - h * 0.02f))
+
+                    // Heavy Fluted Barrel + Rectangular Muzzle Brake
+                    drawRoundRect(Color(0xFF7D8DA6), Offset(w * 0.58f, cy - h * 0.05f), Size(w * 0.31f, h * 0.065f), CornerRadius(3f, 3f))
+                    drawRoundRect(skinBrush, Offset(w * 0.87f, cy - h * 0.075f), Size(w * 0.09f, h * 0.115f), CornerRadius(3f, 3f))
+
+                    // Folding Front Bipod
+                    drawLine(Color(0xFF94A3B8), Offset(w * 0.56f, cy + h * 0.07f), Offset(w * 0.65f, cy + h * 0.34f), strokeWidth = 4f, cap = StrokeCap.Round)
+                    drawLine(Color(0xFF64748B), Offset(w * 0.56f, cy + h * 0.07f), Offset(w * 0.50f, cy + h * 0.30f), strokeWidth = 3f, cap = StrokeCap.Round)
+
+                    // Huge 8X Sniper Scope + Rings + Glowing Objective Lens
+                    drawRoundRect(darkMetal, Offset(w * 0.32f, cy - h * 0.22f), Size(w * 0.04f, h * 0.14f))
+                    drawRoundRect(darkMetal, Offset(w * 0.48f, cy - h * 0.22f), Size(w * 0.04f, h * 0.14f))
+                    drawRoundRect(steelBrush, Offset(w * 0.25f, cy - h * 0.28f), Size(w * 0.34f, h * 0.105f), CornerRadius(6f, 6f))
+                    drawRoundRect(skinGlow, Offset(w * 0.56f, cy - h * 0.295f), Size(w * 0.055f, h * 0.135f), CornerRadius(4f, 4f))
+                }
+
+                // 2. M1887 - TROPICAL BLAZE (Free Fire Iconic Double-Barrel Lever-Action Shotgun)
+                weapon.id.contains("m1887") || weapon.category == "SHOTGUN" -> {
+                    // Curved Lever-Action Wood/Gold Stock
+                    val stockPath = Path().apply {
+                        moveTo(w * 0.06f, cy + h * 0.22f)
+                        quadraticTo(w * 0.14f, cy - h * 0.03f, w * 0.28f, cy - h * 0.06f)
+                        lineTo(w * 0.30f, cy + h * 0.11f)
+                        quadraticTo(w * 0.17f, cy + h * 0.16f, w * 0.12f, cy + h * 0.30f)
+                        close()
+                    }
+                    drawPath(stockPath, brush = Brush.verticalGradient(listOf(Color(0xFF8C4A27), Color(0xFF421F10))))
+
+                    // Lever-Action Loop Guard (Winchester 1887 signature!)
+                    drawOval(
+                        color = GoldCoin,
+                        topLeft = Offset(w * 0.21f, cy + h * 0.09f),
+                        size = Size(w * 0.14f, h * 0.17f),
+                        style = Stroke(width = 4.2f)
+                    )
+
+                    // Engraved Receiver with Magma / Tropical Blaze Skin
+                    drawRoundRect(steelBrush, Offset(w * 0.27f, cy - h * 0.10f), Size(w * 0.23f, h * 0.21f), CornerRadius(6f, 6f))
+                    drawRoundRect(skinBrush, Offset(w * 0.30f, cy - h * 0.06f), Size(w * 0.17f, h * 0.11f), CornerRadius(4f, 4f))
+
+                    // Twin Parallel Double Barrels + Under-tube + Heat Shield
+                    drawRoundRect(Color(0xFF8A99B0), Offset(w * 0.49f, cy - h * 0.11f), Size(w * 0.43f, h * 0.065f), CornerRadius(3f, 3f))
+                    drawRoundRect(Color(0xFF607088), Offset(w * 0.49f, cy - h * 0.03f), Size(w * 0.41f, h * 0.062f), CornerRadius(3f, 3f))
+                    drawRoundRect(skinBrush, Offset(w * 0.49f, cy + h * 0.04f), Size(w * 0.26f, h * 0.075f), CornerRadius(5f, 5f))
+                    // Flame Ember Accents
+                    drawCircle(FlameOrange, radius = h * 0.042f, center = Offset(w * 0.42f, cy - h * 0.13f))
+                    drawCircle(GoldCoin, radius = h * 0.03f, center = Offset(w * 0.72f, cy - h * 0.13f))
+                }
+
+                // 3. MP40 - COBRA NEON (Skeletal Stock, Slim Tube Receiver, Forward Stick Mag)
+                weapon.id.contains("mp40") || weapon.category == "SMG" -> {
+                    // Skeletal Folding Wire Stock
+                    drawLine(Color(0xFF8899B4), Offset(w * 0.08f, cy + h * 0.02f), Offset(w * 0.26f, cy - h * 0.03f), strokeWidth = 4.5f, cap = StrokeCap.Round)
+                    drawLine(Color(0xFF607088), Offset(w * 0.08f, cy + h * 0.02f), Offset(w * 0.08f, cy + h * 0.20f), strokeWidth = 5f, cap = StrokeCap.Round)
+
+                    // Angled Grip
+                    rotate(degrees = 14f, pivot = Offset(w * 0.29f, cy + h * 0.08f)) {
+                        drawRoundRect(darkMetal, Offset(w * 0.26f, cy + h * 0.06f), Size(w * 0.07f, h * 0.24f), CornerRadius(5f, 5f))
+                    }
+
+                    // Slim Stamped Receiver + Glowing Cobra Fang Striping
+                    drawRoundRect(steelBrush, Offset(w * 0.24f, cy - h * 0.10f), Size(w * 0.40f, h * 0.17f), CornerRadius(7f, 7f))
+                    drawRoundRect(skinBrush, Offset(w * 0.28f, cy - h * 0.05f), Size(w * 0.32f, h * 0.07f), CornerRadius(4f, 4f))
+
+                    // Long Slender Stick Magazine
+                    rotate(degrees = -7f, pivot = Offset(w * 0.50f, cy + h * 0.06f)) {
+                        drawRoundRect(darkMetal, Offset(w * 0.47f, cy + h * 0.06f), Size(w * 0.068f, h * 0.36f), CornerRadius(4f, 4f))
+                        drawRoundRect(skinGlow, Offset(w * 0.485f, cy + h * 0.12f), Size(w * 0.024f, h * 0.24f), CornerRadius(2f, 2f))
+                    }
+
+                    // Barrel Shroud + Under-Hook + Front Sight
+                    drawRoundRect(Color(0xFF7D8DA6), Offset(w * 0.63f, cy - h * 0.06f), Size(w * 0.26f, h * 0.068f), CornerRadius(3f, 3f))
+                    drawRoundRect(darkMetal, Offset(w * 0.72f, cy + h * 0.01f), Size(w * 0.06f, h * 0.065f), CornerRadius(2f, 2f))
+                    drawRoundRect(skinGlow, Offset(w * 0.85f, cy - h * 0.12f), Size(w * 0.03f, h * 0.07f), CornerRadius(2f, 2f))
+                }
+
+                // 4. AK47 - BLUE DRAGON (Sloped Stock, Ribbed Receiver, Iconic Curved Banana Mag, Gas Tube)
+                weapon.id.contains("ak47") -> {
+                    // Iconic Sloped AK Stock
+                    val akStock = Path().apply {
+                        moveTo(w * 0.05f, cy - h * 0.02f)
+                        lineTo(w * 0.24f, cy - h * 0.08f)
+                        lineTo(w * 0.24f, cy + h * 0.09f)
+                        lineTo(w * 0.05f, cy + h * 0.22f)
+                        close()
+                    }
+                    drawPath(akStock, brush = skinBrush)
+
+                    // Grip
+                    rotate(degrees = 18f, pivot = Offset(w * 0.28f, cy + h * 0.08f)) {
+                        drawRoundRect(darkMetal, Offset(w * 0.25f, cy + h * 0.07f), Size(w * 0.068f, h * 0.24f), CornerRadius(5f, 5f))
+                    }
+
+                    // Curved Banana Magazine!
+                    val magPath = Path().apply {
+                        moveTo(w * 0.43f, cy + h * 0.07f)
+                        lineTo(w * 0.51f, cy + h * 0.07f)
+                        quadraticTo(w * 0.55f, cy + h * 0.24f, w * 0.60f, cy + h * 0.37f)
+                        lineTo(w * 0.51f, cy + h * 0.40f)
+                        quadraticTo(w * 0.46f, cy + h * 0.25f, w * 0.43f, cy + h * 0.07f)
+                        close()
+                    }
+                    drawPath(magPath, brush = skinBrush)
+
+                    // Receiver + Dragon Scale Spikes on Top
+                    drawRoundRect(steelBrush, Offset(w * 0.23f, cy - h * 0.11f), Size(w * 0.34f, h * 0.19f), CornerRadius(5f, 5f))
+                    drawRoundRect(skinGlow, Offset(w * 0.28f, cy - h * 0.18f), Size(w * 0.12f, h * 0.07f), CornerRadius(4f, 4f))
+
+                    // Upper Gas Tube + Handguard + Lower Barrel + Slanted AK Muzzle
+                    drawRoundRect(skinBrush, Offset(w * 0.55f, cy - h * 0.10f), Size(w * 0.19f, h * 0.09f), CornerRadius(4f, 4f))
+                    drawRoundRect(Color(0xFF7D8DA6), Offset(w * 0.56f, cy - h * 0.03f), Size(w * 0.34f, h * 0.06f), CornerRadius(3f, 3f))
+                    drawRoundRect(skinGlow, Offset(w * 0.88f, cy - h * 0.09f), Size(w * 0.04f, h * 0.09f), CornerRadius(2f, 2f))
+                }
+
+                // 5. GROZA - ROYAL GOLD (Bullpup Rear Mag + Top Carry Handle Rail + Tactical Suppressor)
+                weapon.id.contains("groza") -> {
+                    // Bullpup Rear Receiver & Buttpad
+                    drawRoundRect(steelBrush, Offset(w * 0.12f, cy - h * 0.10f), Size(w * 0.54f, h * 0.20f), CornerRadius(7f, 7f))
+                    drawRoundRect(skinBrush, Offset(w * 0.16f, cy - h * 0.05f), Size(w * 0.46f, h * 0.09f), CornerRadius(4f, 4f))
+
+                    // Bullpup Rear Magazine behind grip
+                    rotate(degrees = 10f, pivot = Offset(w * 0.24f, cy + h * 0.09f)) {
+                        drawRoundRect(skinBrush, Offset(w * 0.20f, cy + h * 0.08f), Size(w * 0.075f, h * 0.31f), CornerRadius(5f, 5f))
+                    }
+                    // Pistol Grip + Foregrip
+                    rotate(degrees = 14f, pivot = Offset(w * 0.40f, cy + h * 0.09f)) {
+                        drawRoundRect(darkMetal, Offset(w * 0.37f, cy + h * 0.08f), Size(w * 0.065f, h * 0.23f), CornerRadius(5f, 5f))
+                    }
+                    drawRoundRect(skinTrim, Offset(w * 0.56f, cy + h * 0.09f), Size(w * 0.055f, h * 0.18f), CornerRadius(4f, 4f))
+
+                    // Iconic Groza Top Carry-Handle Bridge
+                    drawRoundRect(skinBrush, Offset(w * 0.28f, cy - h * 0.24f), Size(w * 0.30f, h * 0.07f), CornerRadius(4f, 4f))
+                    drawRoundRect(darkMetal, Offset(w * 0.30f, cy - h * 0.18f), Size(w * 0.04f, h * 0.09f))
+                    drawRoundRect(darkMetal, Offset(w * 0.52f, cy - h * 0.18f), Size(w * 0.04f, h * 0.09f))
+
+                    // Heavy Gold-Rimmed Suppressor Shroud
+                    drawRoundRect(Color(0xFF283344), Offset(w * 0.65f, cy - h * 0.075f), Size(w * 0.25f, h * 0.125f), CornerRadius(5f, 5f))
+                    drawRoundRect(skinGlow, Offset(w * 0.84f, cy - h * 0.075f), Size(w * 0.06f, h * 0.125f), CornerRadius(4f, 4f))
+                }
+
+                // 6. SCAR - TITAN & Default Tactical AR (UGG Adjustable Stock + EOTech Holographic Sight + Foregrip)
+                else -> {
+                    // Adjustable Tactical SCAR Stock
+                    val scarStock = Path().apply {
+                        moveTo(w * 0.05f, cy - h * 0.09f)
+                        lineTo(w * 0.25f, cy - h * 0.10f)
+                        lineTo(w * 0.25f, cy + h * 0.09f)
+                        lineTo(w * 0.14f, cy + h * 0.14f)
+                        lineTo(w * 0.05f, cy + h * 0.18f)
+                        close()
+                    }
+                    drawPath(scarStock, brush = steelBrush)
+                    drawRoundRect(skinGlow, Offset(w * 0.10f, cy - h * 0.12f), Size(w * 0.11f, h * 0.045f), CornerRadius(3f, 3f))
+
+                    // Grip & Vertical Foregrip & Window Magazine
+                    rotate(degrees = 15f, pivot = Offset(w * 0.30f, cy + h * 0.09f)) {
+                        drawRoundRect(darkMetal, Offset(w * 0.27f, cy + h * 0.07f), Size(w * 0.065f, h * 0.23f), CornerRadius(5f, 5f))
+                    }
+                    rotate(degrees = -9f, pivot = Offset(w * 0.43f, cy + h * 0.09f)) {
+                        drawRoundRect(skinBrush, Offset(w * 0.39f, cy + h * 0.08f), Size(w * 0.078f, h * 0.28f), CornerRadius(5f, 5f))
+                    }
+                    drawRoundRect(darkMetal, Offset(w * 0.58f, cy + h * 0.08f), Size(w * 0.05f, h * 0.17f), CornerRadius(4f, 4f))
+
+                    // Monolithic Upper Receiver + Picatinny Rail
+                    drawRoundRect(steelBrush, Offset(w * 0.24f, cy - h * 0.12f), Size(w * 0.44f, h * 0.20f), CornerRadius(6f, 6f))
+                    drawRoundRect(skinBrush, Offset(w * 0.27f, cy - h * 0.05f), Size(w * 0.38f, h * 0.075f), CornerRadius(3f, 3f))
+
+                    // Holographic Red-Dot Sight on Top Rail
+                    drawRoundRect(darkMetal, Offset(w * 0.34f, cy - h * 0.23f), Size(w * 0.12f, h * 0.11f), CornerRadius(4f, 4f))
+                    drawCircle(skinGlow, radius = h * 0.03f, center = Offset(w * 0.40f, cy - h * 0.18f))
+
+                    // Precision Barrel & Flash Hider
+                    drawRoundRect(Color(0xFF7D8DA6), Offset(w * 0.67f, cy - h * 0.055f), Size(w * 0.21f, h * 0.062f), CornerRadius(3f, 3f))
+                    drawRoundRect(skinGlow, Offset(w * 0.86f, cy - h * 0.07f), Size(w * 0.065f, h * 0.092f), CornerRadius(3f, 3f))
+                }
+            }
+        }
     }
 }
 
