@@ -1,0 +1,63 @@
+package com.example
+
+import com.example.data.GameCatalog
+import com.example.data.GameModeType
+import com.example.data.RoyaleTab
+import com.example.game.BattleEngine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BattleEconomyUnitTest {
+
+    @Test
+    fun battleRoyaleSpawnsTwentyFiveCombatantsAndActivatesSkill() {
+        val engine = BattleEngine(
+            mode = GameModeType.BR_RANKED,
+            playerName = "Tester",
+            bundleId = "bundle_inferno",
+            equippedWeaponId = "wpn_scar_titan",
+            characterId = "char_valkyrie"
+        )
+        assertEquals(25, engine.combatants.size)
+        assertEquals(120f, engine.player.maxHp)
+        assertEquals(75f, engine.player.armor)
+
+        val initialGloo = engine.glooCount
+        engine.deployGlooWall()
+        assertEquals(initialGloo - 1, engine.glooCount)
+        assertEquals(1, engine.glooWalls.size)
+
+        engine.activateCharacterSkill()
+        assertTrue(engine.skillCooldown > 0f)
+    }
+
+    @Test
+    fun clashSquadStartsWithShopAndEightCombatants() {
+        val engine = BattleEngine(
+            mode = GameModeType.CS_RANKED,
+            playerName = "Tester",
+            bundleId = "bundle_frost",
+            equippedWeaponId = "wpn_mp40_cobra",
+            characterId = "char_kairo"
+        )
+        assertEquals(8, engine.combatants.size)
+        assertTrue(engine.showCsShop)
+        assertTrue(engine.csBuyArmorAndGloo())
+        engine.closeCsShop()
+        assertFalse(engine.showCsShop)
+    }
+
+    @Test
+    fun catalogHasTwelveCharactersAndLuckRoyalePools() {
+        assertEquals(12, GameCatalog.characters.size)
+        val diamondBundles = GameCatalog.poolForTab(RoyaleTab.DIAMOND_ROYALE).mapNotNull { it.bundleId }
+        val goldBundles = GameCatalog.poolForTab(RoyaleTab.GOLD_ROYALE).mapNotNull { it.bundleId }
+        val weaponSkins = GameCatalog.poolForTab(RoyaleTab.WEAPON_ROYALE).mapNotNull { it.weaponId }
+        assertTrue(diamondBundles.contains("bundle_inferno"))
+        assertTrue(diamondBundles.contains("bundle_frost"))
+        assertTrue(goldBundles.contains("bundle_neon_skater"))
+        assertTrue(weaponSkins.contains("wpn_m1887_blaze"))
+    }
+}

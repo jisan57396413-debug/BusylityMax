@@ -1,0 +1,6 @@
+{
+  "name": "Busylity Max",
+  "description": "Realistic Free Fire Max-inspired tactical battle royale & clash squad action game with Lobby, 12 Characters, Luck Royale bundles, Gold & Diamond economy, and BR/CS modes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

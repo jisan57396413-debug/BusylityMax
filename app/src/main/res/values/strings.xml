@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Busylity Max</string>
+    <string name="game_title">BUSYLITY MAX</string>
+    <string name="start_match">START</string>
+    <string name="luck_royale">LUCK ROYALE</string>
+    <string name="vault_title">VAULT</string>
+    <string name="store_title">STORE</string>
+    <string name="armory_title">WEAPON</string>
+    <string name="missions_title">MISSIONS</string>
+    <string name="booyah_banner">BOOYAH!</string>
+    <string name="daily_claim">DAILY</string>
+</resources>
