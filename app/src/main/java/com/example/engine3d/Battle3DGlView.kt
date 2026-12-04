@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.data.GameModeType
 import com.example.game.BattleEngine
-import com.example.game.Combatant
+import com.example.game.DropState
 import com.example.game.LootType
 import com.example.game.MatchHudSnapshot
 import com.example.ui.theme.BooyahCrimson
@@ -111,7 +111,7 @@ private class Battle3DRenderer(
             fR = 0.56f,
             fG = 0.72f,
             fB = 0.85f,
-            fDensity = 0.0068f
+            fDensity = 0.0042f
         )
     }
 
@@ -124,7 +124,7 @@ private class Battle3DRenderer(
 
     private fun updateProjection(fovDeg: Float) {
         val ratio = viewW.toFloat() / viewH.coerceAtLeast(1)
-        Matrix.perspectiveM(projMatrix, 0, fovDeg, ratio, 0.4f, 260f)
+        Matrix.perspectiveM(projMatrix, 0, fovDeg, ratio, 0.4f, 320f)
     }
 
     override fun onDrawFrame(unused: GL10?) {
@@ -145,7 +145,11 @@ private class Battle3DRenderer(
             camYawRad = controller.camYawRad
         )
 
-        val targetFov = if (engine.isScoped) 32f else 58f
+        val targetFov = when {
+            engine.player.dropState == DropState.IN_PLANE -> 64f
+            engine.isScoped -> 32f
+            else -> 58f
+        }
         if (abs(currentFov - targetFov) > 0.3f) {
             currentFov += (targetFov - currentFov) * (dt * 12f).coerceAtMost(1f)
             updateProjection(currentFov)
@@ -159,8 +163,8 @@ private class Battle3DRenderer(
         val px = p.x / WORLD_SCALE
         val pz = p.y / WORLD_SCALE
         val pyJump = p.jumpHeight / WORLD_SCALE
+        val pyAlt = p.altitude / WORLD_SCALE
         val crouchDrop = if (p.isCrouched) 0.45f else 0f
-        val dropAlt = if (engine.dropTimerSec > 0f) (engine.dropTimerSec / 2.2f) * 24f else 0f
 
         val yaw = controller.camYawRad
         val pitch = controller.camPitchRad.coerceIn(-0.25f, 0.85f)
@@ -169,21 +173,47 @@ private class Battle3DRenderer(
         val rightX = -sin(yaw)
         val rightZ = cos(yaw)
 
-        val camDist = when {
-            engine.dropTimerSec > 0f -> 9.0f
-            engine.isScoped -> 2.1f
-            else -> 5.0f
+        val camX: Float
+        val camY: Float
+        val camZ: Float
+        val targetX: Float
+        val targetY: Float
+        val targetZ: Float
+
+        when (p.dropState) {
+            DropState.IN_PLANE -> {
+                val planeGx = engine.planeX / WORLD_SCALE
+                val planeGz = engine.planeY / WORLD_SCALE
+                val planeGy = engine.planeAltitude / WORLD_SCALE
+                val planeCamDist = 11.2f
+                targetX = planeGx
+                targetY = planeGy - 1.6f
+                targetZ = planeGz
+                camX = planeGx - forwardX * planeCamDist * cos(pitch)
+                camZ = planeGz - forwardZ * planeCamDist * cos(pitch)
+                camY = (planeGy + 4.4f + sin(pitch) * 6.5f).coerceAtLeast(8.0f)
+            }
+            DropState.PARACHUTING -> {
+                val paraDist = 7.8f
+                targetX = px + forwardX * 4.2f
+                targetY = pyAlt + 1.25f
+                targetZ = pz + forwardZ * 4.2f
+                camX = px - forwardX * paraDist * cos(pitch) + rightX * 0.55f
+                camZ = pz - forwardZ * paraDist * cos(pitch) + rightZ * 0.55f
+                camY = (pyAlt + 3.8f + sin(pitch) * paraDist * 0.72f).coerceAtLeast(1.2f)
+            }
+            DropState.LANDED -> {
+                val camDist = if (engine.isScoped) 2.1f else 5.0f
+                val shoulderRight = if (engine.isScoped) 0.52f else 0.78f
+                val camHeight = 2.25f - crouchDrop
+                targetY = pyJump + 1.45f - crouchDrop
+                targetX = px + forwardX * 4.5f + rightX * shoulderRight * 0.4f
+                targetZ = pz + forwardZ * 4.5f + rightZ * shoulderRight * 0.4f
+                camX = px - forwardX * camDist * cos(pitch) + rightX * shoulderRight
+                camZ = pz - forwardZ * camDist * cos(pitch) + rightZ * shoulderRight
+                camY = (pyJump + camHeight + sin(pitch) * camDist * 0.65f).coerceAtLeast(0.55f)
+            }
         }
-        val shoulderRight = if (engine.isScoped) 0.52f else 0.78f
-        val camHeight = if (engine.dropTimerSec > 0f) 4.2f else 2.25f - crouchDrop
-
-        val targetY = pyJump + dropAlt + 1.45f - crouchDrop
-        val targetX = px + forwardX * 4.5f + rightX * shoulderRight * 0.4f
-        val targetZ = pz + forwardZ * 4.5f + rightZ * shoulderRight * 0.4f
-
-        val camX = px - forwardX * camDist * cos(pitch) + rightX * shoulderRight
-        val camZ = pz - forwardZ * camDist * cos(pitch) + rightZ * shoulderRight
-        val camY = (pyJump + dropAlt + camHeight + sin(pitch) * camDist * 0.65f).coerceAtLeast(0.55f)
 
         Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, targetX, targetY, targetZ, 0f, 1f, 0f)
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
@@ -191,9 +221,13 @@ private class Battle3DRenderer(
         gl.beginFrame(camX, camY, camZ)
 
         drawBermudaTerrain(engine)
-        drawBuildingsAndTrees(engine, px, pz)
+        val cullRadius = if (p.dropState == DropState.LANDED) 150f else 240f
+        drawBuildingsAndTrees(engine, px, pz, cullRadius)
         drawGlooWalls(engine)
         drawLootDrops(engine)
+        if (engine.mode == GameModeType.BR_RANKED && engine.planeProgress < 1f) {
+            drawDropPlane(engine)
+        }
         drawCombatants(engine, yaw)
         drawProjectiles(engine)
         drawSafeZoneAndWaypoint(engine, yaw)
@@ -222,6 +256,55 @@ private class Battle3DRenderer(
         }
 
         onHudFrame(engine.hudSnapshot(), labels)
+    }
+
+    private fun drawDropPlane(engine: BattleEngine) {
+        val gx = engine.planeX / WORLD_SCALE
+        val gz = engine.planeY / WORLD_SCALE
+        val gy = engine.planeAltitude / WORLD_SCALE
+        val planeYawDeg = 90f - Math.toDegrees(engine.planeAngle.toDouble()).toFloat()
+        val rad = Math.toRadians(planeYawDeg.toDouble()).toFloat()
+        val sinY = sin(rad)
+        val cosY = cos(rad)
+
+        fun pPos(lx: Float, ly: Float, lz: Float): Triple<Float, Float, Float> {
+            val wx = gx + lx * cosY + lz * sinY
+            val wz = gz - lx * sinY + lz * cosY
+            return Triple(wx, gy + ly, wz)
+        }
+
+        // Main transport fuselage
+        gl.drawEllipsoidCylinder(vpMatrix, gx, gy, gz, rx = 0.72f, height = 5.6f, rz = 0.72f, rotYDeg = planeYawDeg, rotXDeg = 90f, color = Color(0xFF394658))
+        // Nose cone & cockpit glass
+        val (nx, ny, nz) = pPos(0f, -0.02f, 3.2f)
+        gl.drawCone(vpMatrix, nx, ny, nz, radius = 0.66f, height = 1.55f, rotYDeg = planeYawDeg, rotXDeg = 90f, color = FlameOrange)
+        val (cxp, cyp, czp) = pPos(0f, 0.45f, 2.15f)
+        gl.drawSphere(vpMatrix, cxp, cyp, czp, rx = 0.46f, ry = 0.34f, rz = 0.68f, rotYDeg = planeYawDeg, color = DiamondCyan)
+
+        // Swept main wings + Gold racing stripes
+        val (wx, wy, wz) = pPos(0f, 0.12f, 0.35f)
+        gl.drawBox(vpMatrix, wx, wy, wz, 7.6f, 0.15f, 1.55f, rotYDeg = planeYawDeg, color = Color(0xFF4F5E75))
+        val (wsx, wsy, wsz) = pPos(0f, 0.21f, 0.20f)
+        gl.drawBox(vpMatrix, wsx, wsy, wsz, 7.65f, 0.05f, 0.32f, rotYDeg = planeYawDeg, color = GoldCoin)
+
+        // Twin wing engines + spinning propellers
+        val propSpin = elapsed * 1440f
+        listOf(-2.05f, 2.05f).forEach { sideX ->
+            val (ex, ey, ez) = pPos(sideX, -0.14f, 0.85f)
+            gl.drawCylinder(vpMatrix, ex, ey, ez, radius = 0.26f, height = 1.1f, rotYDeg = planeYawDeg, rotXDeg = 90f, color = Color(0xFF1F2735))
+            val (prx, pry, prz) = pPos(sideX, -0.14f, 1.48f)
+            gl.drawBox(vpMatrix, prx, pry, prz, 1.15f, 0.08f, 0.06f, rotYDeg = planeYawDeg, rotXDeg = propSpin, color = DiamondCyan)
+        }
+
+        // Tail stabilizer & vertical fin
+        val (thx, thy, thz) = pPos(0f, 0.12f, -2.55f)
+        gl.drawBox(vpMatrix, thx, thy, thz, 2.8f, 0.12f, 0.72f, rotYDeg = planeYawDeg, color = Color(0xFF4F5E75))
+        val (tvx, tvy, tvz) = pPos(0f, 0.85f, -2.55f)
+        gl.drawBox(vpMatrix, tvx, tvy, tvz, 0.14f, 1.45f, 0.85f, rotYDeg = planeYawDeg, rotXDeg = -18f, color = FlameOrange)
+
+        // Glowing belly drop hatch beacon
+        val (bhx, bhy, bhz) = pPos(0f, -0.68f, -0.6f)
+        gl.drawSphere(vpMatrix, bhx, bhy, bhz, rx = 0.24f, ry = 0.12f, rz = 0.42f, rotYDeg = planeYawDeg, color = SquadEmerald)
     }
 
     private fun drawBermudaTerrain(engine: BattleEngine) {
@@ -283,32 +366,27 @@ private class Battle3DRenderer(
         }
     }
 
-    private fun drawBuildingsAndTrees(engine: BattleEngine, playerX: Float, playerZ: Float) {
+    private fun drawBuildingsAndTrees(engine: BattleEngine, playerX: Float, playerZ: Float, cullRadius: Float) {
         for (i in 0 until engine.obstacles.size) {
             val ob = engine.obstacles[i]
             val bx = (ob.x + ob.w * 0.5f) / WORLD_SCALE
             val bz = (ob.y + ob.h * 0.5f) / WORLD_SCALE
-            if (hypot(bx - playerX, bz - playerZ) > 145f) continue
+            if (hypot(bx - playerX, bz - playerZ) > cullRadius) continue
 
             val bw = ob.w / WORLD_SCALE
             val bd = ob.h / WORLD_SCALE
             val bh = ob.height / WORLD_SCALE
 
             if (ob.isTree) {
-                // Trunk + 2-tier Pine Foliage Cone
                 gl.drawCylinder(vpMatrix, bx, bh * 0.22f, bz, 0.35f, bh * 0.44f, color = Color(0xFF5D4037))
                 gl.drawCone(vpMatrix, bx, bh * 0.56f, bz, bw * 0.58f, bh * 0.48f, color = Color(0xFF235232))
                 gl.drawCone(vpMatrix, bx, bh * 0.82f, bz, bw * 0.42f, bh * 0.38f, color = Color(0xFF337045))
             } else {
-                // Building Main Walls
                 gl.drawBox(vpMatrix, bx, bh * 0.5f, bz, bw, bh, bd, color = ob.wallColor)
-                // Dark Window Bands
                 gl.drawBox(vpMatrix, bx, bh * 0.62f, bz, bw + 0.08f, bh * 0.16f, bd + 0.08f, color = Color(0xFF1B2432))
-                // Roof Slab / Overhang
                 gl.drawBox(vpMatrix, bx, bh + 0.18f, bz, bw + 0.45f, 0.36f, bd + 0.45f, color = ob.roofColor)
 
                 if (ob.isTower) {
-                    // Free Fire Clock Tower Upper Spire & Clock Face!
                     gl.drawBox(vpMatrix, bx, bh + 1.4f, bz, bw * 0.56f, 2.2f, bd * 0.56f, color = ob.wallColor)
                     gl.drawBox(vpMatrix, bx, bh + 1.8f, bz, bw * 0.59f, 0.55f, bd * 0.59f, color = GoldCoin)
                     gl.drawCone(vpMatrix, bx, bh + 3.4f, bz, bw * 0.44f, 2.0f, color = ob.roofColor)
@@ -350,85 +428,65 @@ private class Battle3DRenderer(
         val billboardYaw = -Math.toDegrees(camYawRad.toDouble()).toFloat() + 90f
         for (i in 0 until engine.combatants.size) {
             val c = engine.combatants[i]
-            if (!c.alive) continue
+            if (!c.alive || c.dropState == DropState.IN_PLANE) continue
 
             val cx = c.x / WORLD_SCALE
             val cz = c.y / WORLD_SCALE
-            val dropAlt = if (c.isPlayer && engine.dropTimerSec > 0f) (engine.dropTimerSec / 2.2f) * 24f else 0f
-            val baseY = (c.jumpHeight / WORLD_SCALE) + dropAlt
+            val baseY = (c.altitude + c.jumpHeight) / WORLD_SCALE
 
             // Ground shadow
-            gl.drawCylinder(vpMatrix, cx, 0.03f, cz, 0.55f, 0.02f, color = Color.Black, alpha = 0.38f)
+            val shadowAlpha = (0.38f - (c.altitude / 550f) * 0.24f).coerceAtLeast(0.12f)
+            gl.drawCylinder(vpMatrix, cx, 0.03f, cz, 0.55f, 0.02f, color = Color.Black, alpha = shadowAlpha)
 
-            // Parachute canopy while dropping in BR!
-            if (c.isPlayer && engine.dropTimerSec > 0f) {
-                gl.drawCone(vpMatrix, cx, baseY + 3.6f, cz, 2.2f, 1.1f, color = FlameOrange)
-                gl.drawCone(vpMatrix, cx, baseY + 3.55f, cz, 1.6f, 0.95f, color = GoldCoin)
+            // 3D Parachute Canopy + Suspension Cords for Player & Parachuting NPCs!
+            if (c.dropState == DropState.PARACHUTING) {
+                val canopyColor = if (c.isPlayer) FlameOrange else c.accentColor
+                val stripeColor = if (c.isPlayer) GoldCoin else BooyahCrimson
+                // Curved parachute canopy
+                gl.drawSphere(vpMatrix, cx, baseY + 3.65f, cz, rx = 1.95f, ry = 0.72f, rz = 1.35f, rotYDeg = billboardYaw, color = canopyColor)
+                gl.drawSphere(vpMatrix, cx, baseY + 3.72f, cz, rx = 1.15f, ry = 0.76f, rz = 1.37f, rotYDeg = billboardYaw, color = stripeColor)
+                // Suspension cords
+                listOf(-0.85f, 0.85f).forEach { sx ->
+                    gl.drawBox(vpMatrix, cx + sx * 0.55f, baseY + 2.55f, cz, 0.03f, 2.15f, 0.03f, rotYDeg = billboardYaw, color = Color(0xFFDDE5F0))
+                }
             }
 
-            drawCombatantMesh(c, cx, baseY, cz)
+            val rotY = 90f - Math.toDegrees(c.angle.toDouble()).toFloat()
+            val scaleY = if (c.isCrouched) 0.72f else 1f
+            val legSwing = if (c.dropState == DropState.PARACHUTING) sin(elapsed * 4f + c.id) * 8f else sin(c.walkPhase) * 26f
 
-            // Billboarded 3D HP bar above enemies & allies
+            drawSculptedCharacter3D(
+                gl = gl,
+                vpMatrix = vpMatrix,
+                cx = cx,
+                baseY = baseY,
+                cz = cz,
+                yawDeg = rotY,
+                scaleY = scaleY,
+                breathOffset = 0f,
+                legSwingDeg = legSwing,
+                emotePose = false,
+                hasWeapon = c.hasWeapon,
+                muzzleFlash = c.muzzleFlashTimer > 0f,
+                skinTone = c.skinTone,
+                jacketColor = c.bodyColor,
+                trimColor = Color(0xFF283446),
+                accentColor = c.accentColor,
+                hairColor = c.hairColor,
+                weaponAccent = c.weapon.bulletColor,
+                hairStyle = c.hairStyle,
+                hasGlasses = c.hasGlasses,
+                hasMask = c.hasMask
+            )
+
+            // Billboarded 3D HP bar above landed enemies & allies
             if (!c.isPlayer) {
                 val hpRatio = (c.hp / c.maxHp).coerceIn(0.02f, 1f)
                 val barCol = if (c.isFriendly) SquadEmerald else BooyahCrimson
-                gl.drawBox(vpMatrix, cx, baseY + 2.65f, cz, 1.15f, 0.14f, 0.08f, rotYDeg = billboardYaw, color = Color(0xFF101520))
-                gl.drawBox(vpMatrix, cx, baseY + 2.65f, cz, 1.10f * hpRatio, 0.10f, 0.10f, rotYDeg = billboardYaw, color = barCol)
+                gl.drawBox(vpMatrix, cx, baseY + 2.48f, cz, 1.15f, 0.13f, 0.08f, rotYDeg = billboardYaw, color = Color(0xFF101520))
+                gl.drawBox(vpMatrix, cx, baseY + 2.48f, cz, 1.10f * hpRatio, 0.09f, 0.10f, rotYDeg = billboardYaw, color = barCol)
             }
         }
-    }
-
-    private fun drawCombatantMesh(c: Combatant, cx: Float, baseY: Float, cz: Float) {
-        // BattleEngine angle: 0 rad points along +X, PI/2 points along +Z.
-        // In our mesh, "forward" is +Z, so rotYDeg = 90 - deg(c.angle)
-        val rotY = 90f - Math.toDegrees(c.angle.toDouble()).toFloat()
-        val rad = Math.toRadians(rotY.toDouble()).toFloat()
-        val sinY = sin(rad)
-        val cosY = cos(rad)
-        val crouchScale = if (c.isCrouched) 0.72f else 1f
-        val swing = sin(c.walkPhase) * 24f
-
-        fun pos(lx: Float, ly: Float, lz: Float): Triple<Float, Float, Float> {
-            val wx = cx + lx * cosY + lz * sinY
-            val wz = cz - lx * sinY + lz * cosY
-            return Triple(wx, baseY + ly * crouchScale, wz)
-        }
-
-        // Legs
-        val (l1x, l1y, l1z) = pos(-0.16f, 0.44f, 0f)
-        gl.drawBox(vpMatrix, l1x, l1y, l1z, 0.19f, 0.85f * crouchScale, 0.21f, rotYDeg = rotY, rotXDeg = swing, color = Color(0xFF1C2330))
-        val (l2x, l2y, l2z) = pos(0.16f, 0.44f, 0f)
-        gl.drawBox(vpMatrix, l2x, l2y, l2z, 0.19f, 0.85f * crouchScale, 0.21f, rotYDeg = rotY, rotXDeg = -swing, color = Color(0xFF1C2330))
-
-        // Torso + Armor Accent
-        val (tx, ty, tz) = pos(0f, 1.24f, 0f)
-        gl.drawBox(vpMatrix, tx, ty, tz, 0.54f, 0.68f * crouchScale, 0.30f, rotYDeg = rotY, color = c.bodyColor)
-        val (ax, ay, az) = pos(0f, 1.26f, 0.05f)
-        gl.drawBox(vpMatrix, ax, ay, az, 0.40f, 0.40f * crouchScale, 0.28f, rotYDeg = rotY, color = c.accentColor)
-
-        // Arms
-        val (alx, aly, alz) = pos(-0.35f, 1.26f, 0.10f)
-        gl.drawBox(vpMatrix, alx, aly, alz, 0.16f, 0.50f * crouchScale, 0.17f, rotYDeg = rotY, rotXDeg = -48f, color = c.bodyColor)
-        val (arx, ary, arz) = pos(0.35f, 1.26f, 0.14f)
-        gl.drawBox(vpMatrix, arx, ary, arz, 0.16f, 0.50f * crouchScale, 0.17f, rotYDeg = rotY, rotXDeg = -62f, color = c.bodyColor)
-
-        // Weapon barrel
-        val (gx, gy, gz) = pos(0.24f, 1.24f, 0.46f)
-        gl.drawBox(vpMatrix, gx, gy, gz, 0.09f, 0.12f, 0.86f, rotYDeg = rotY, color = Color(0xFF141820))
-        val (gex, gey, gez) = pos(0.24f, 1.27f, 0.48f)
-        gl.drawBox(vpMatrix, gex, gey, gez, 0.10f, 0.05f, 0.45f, rotYDeg = rotY, color = c.weapon.bulletColor)
-
-        // Muzzle Flash
-        if (c.muzzleFlashTimer > 0f) {
-            val (fx, fy, fz) = pos(0.24f, 1.26f, 0.96f)
-            gl.drawBox(vpMatrix, fx, fy, fz, 0.26f, 0.26f, 0.26f, rotYDeg = rotY + 35f, color = GoldCoin)
-        }
-
-        // Head & Helmet/Band
-        val (hx, hy, hz) = pos(0f, 1.82f, 0f)
-        gl.drawBox(vpMatrix, hx, hy, hz, 0.32f, 0.34f, 0.32f, rotYDeg = rotY, color = c.skinTone)
-        val (hbx, hby, hbz) = pos(0f, 1.97f, 0f)
-        gl.drawBox(vpMatrix, hbx, hby, hbz, 0.35f, 0.13f, 0.35f, rotYDeg = rotY, color = c.accentColor)
     }
 
     private fun drawProjectiles(engine: BattleEngine) {

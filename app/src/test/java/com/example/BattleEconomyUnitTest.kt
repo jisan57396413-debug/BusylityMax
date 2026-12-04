@@ -4,6 +4,7 @@ import com.example.data.GameCatalog
 import com.example.data.GameModeType
 import com.example.data.RoyaleTab
 import com.example.game.BattleEngine
+import com.example.game.DropState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,6 +24,12 @@ class BattleEconomyUnitTest {
         assertEquals(25, engine.combatants.size)
         assertEquals(120f, engine.player.maxHp)
         assertEquals(75f, engine.player.armor)
+        assertEquals(DropState.IN_PLANE, engine.player.dropState)
+        assertFalse(engine.player.hasWeapon)
+        assertTrue(engine.combatants.all { it.dropState == DropState.IN_PLANE && !it.hasWeapon })
+
+        engine.ejectFromPlane()
+        assertEquals(DropState.PARACHUTING, engine.player.dropState)
 
         val initialGloo = engine.glooCount
         engine.deployGlooWall()

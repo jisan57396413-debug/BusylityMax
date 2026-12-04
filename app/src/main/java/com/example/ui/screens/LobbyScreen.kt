@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -149,6 +150,8 @@ fun LobbyScreen(
     var showProfileDialog by remember { mutableStateOf(false) }
     var showMissionsDialog by remember { mutableStateOf(false) }
     var showExchangeDialog by remember { mutableStateOf(false) }
+    var showBrMatchmakingQueue by remember { mutableStateOf(false) }
+    var queueSeconds by remember { mutableIntStateOf(0) }
     var emoteBounce by remember { mutableStateOf(false) }
     var emoteTrigger by remember { mutableIntStateOf(0) }
 
@@ -156,6 +159,16 @@ fun LobbyScreen(
         if (emoteBounce) {
             delay(1250L)
             emoteBounce = false
+        }
+    }
+
+    LaunchedEffect(showBrMatchmakingQueue) {
+        if (showBrMatchmakingQueue) {
+            queueSeconds = 0
+            while (showBrMatchmakingQueue) {
+                delay(1000L)
+                queueSeconds++
+            }
         }
     }
 
@@ -633,7 +646,12 @@ fun LobbyScreen(
                                 maxLines = 1
                             )
                             Text(
-                                text = "${selectedMode.mapName} • 3D",
+                                text = if (selectedMode == GameModeType.BR_RANKED) {
+                                    if (profile.level < 20) "Lv${profile.level} NPC Lobby (Lv20 Live)"
+                                    else "Lv${profile.level} Live Queue / NPC"
+                                } else {
+                                    "${selectedMode.mapName} • 3D"
+                                },
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                 color = TextSecondary,
                                 maxLines = 1,
@@ -650,7 +668,13 @@ fun LobbyScreen(
 
                 // Giant Glowing START Button
                 Button(
-                    onClick = { onStartMatch(selectedMode) },
+                    onClick = {
+                        if (selectedMode == GameModeType.BR_RANKED && profile.level >= 20) {
+                            showBrMatchmakingQueue = true
+                        } else {
+                            onStartMatch(selectedMode)
+                        }
+                    },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = FlameOrange,
                         contentColor = NightNavy
@@ -974,6 +998,62 @@ fun LobbyScreen(
             confirmButton = {
                 TextButton(onClick = { showExchangeDialog = false }) {
                     Text("DONE", color = GoldCoin)
+                }
+            }
+        )
+    }
+
+    if (showBrMatchmakingQueue) {
+        val mm = queueSeconds / 60
+        val ss = queueSeconds % 60
+        AlertDialog(
+            onDismissRequest = { showBrMatchmakingQueue = false },
+            containerColor = TacticalSlate,
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(
+                        color = DiamondCyan,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = "BR RANKED QUEUE • Lv${profile.level}",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = GoldCoin
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Searching for real players (1/25 online in queue) • ${String.format("%02d:%02d", mm, ss)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = DiamondCyan
+                    )
+                    Text(
+                        text = "Since Level 20+ unlocks real-player matchmaking, the lobby waits until real players connect. Cross-device online play requires a cloud server (currently offline), so you can keep waiting or drop into Bermuda now with 24 NPC bots.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showBrMatchmakingQueue = false
+                        onStartMatch(GameModeType.BR_RANKED)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = FlameOrange, contentColor = NightNavy)
+                ) {
+                    Text("FILL WITH NPC & START", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBrMatchmakingQueue = false }) {
+                    Text("CANCEL", color = TextSecondary)
                 }
             }
         )

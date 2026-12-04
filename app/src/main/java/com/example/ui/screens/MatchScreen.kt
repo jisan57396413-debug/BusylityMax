@@ -77,6 +77,8 @@ import com.example.engine3d.Battle3DViewport
 import com.example.engine3d.BattleController
 import com.example.engine3d.ProjectedHitLabel
 import com.example.game.BattleEngine
+import com.example.game.DropState
+import com.example.game.LootType
 import com.example.ui.theme.BooyahCrimson
 import com.example.ui.theme.BorderGlow
 import com.example.ui.theme.CardSlate
@@ -173,23 +175,25 @@ fun MatchScreen(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val cx = size.width / 2f
             val cy = size.height / 2f
-            val gap = if (hud.isScoped) 7f else if (isFiringUi) 18f else 11f
-            val len = if (hud.isScoped) 13f else 9f
-            val retColor = if (hud.hitMarkerActive) BooyahCrimson else Color.White.copy(alpha = 0.90f)
+            if (hud.dropState == DropState.LANDED) {
+                val gap = if (hud.isScoped) 7f else if (isFiringUi) 18f else 11f
+                val len = if (hud.isScoped) 13f else 9f
+                val retColor = if (hud.hitMarkerActive) BooyahCrimson else Color.White.copy(alpha = 0.90f)
 
-            drawLine(retColor, Offset(cx - gap - len, cy), Offset(cx - gap, cy), strokeWidth = 2.6f)
-            drawLine(retColor, Offset(cx + gap, cy), Offset(cx + gap + len, cy), strokeWidth = 2.6f)
-            drawLine(retColor, Offset(cx, cy - gap - len), Offset(cx, cy - gap), strokeWidth = 2.6f)
-            drawLine(retColor, Offset(cx, cy + gap), Offset(cx, cy + gap + len), strokeWidth = 2.6f)
-            drawCircle(if (hud.hitMarkerActive) GoldCoin else FlameOrange, radius = 2.5f, center = Offset(cx, cy))
+                drawLine(retColor, Offset(cx - gap - len, cy), Offset(cx - gap, cy), strokeWidth = 2.6f)
+                drawLine(retColor, Offset(cx + gap, cy), Offset(cx + gap + len, cy), strokeWidth = 2.6f)
+                drawLine(retColor, Offset(cx, cy - gap - len), Offset(cx, cy - gap), strokeWidth = 2.6f)
+                drawLine(retColor, Offset(cx, cy + gap), Offset(cx, cy + gap + len), strokeWidth = 2.6f)
+                drawCircle(if (hud.hitMarkerActive) GoldCoin else FlameOrange, radius = 2.5f, center = Offset(cx, cy))
 
-            if (hud.isScoped) {
-                drawCircle(
-                    color = DiamondCyan.copy(alpha = 0.65f),
-                    radius = 74f,
-                    center = Offset(cx, cy),
-                    style = Stroke(width = 2.5f)
-                )
+                if (hud.isScoped) {
+                    drawCircle(
+                        color = DiamondCyan.copy(alpha = 0.65f),
+                        radius = 74f,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 2.5f)
+                    )
+                }
             }
 
             if (hud.hitMarkerActive) {
@@ -294,20 +298,47 @@ fun MatchScreen(
                                 drawCircle(GoldCoin, radius = 4f, center = Offset(wx * sx, wy * sy))
                             }
 
+                            // Plane flight path & Drop Plane icon
+                            if (mode == GameModeType.BR_RANKED && engine.planeProgress < 1f) {
+                                drawLine(
+                                    color = Color.White.copy(alpha = 0.6f),
+                                    start = Offset(engine.planeStartX * sx, engine.planeStartY * sy),
+                                    end = Offset(engine.planeEndX * sx, engine.planeEndY * sy),
+                                    strokeWidth = 1.5f,
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))
+                                )
+                                drawCircle(
+                                    color = GoldCoin,
+                                    radius = 4.2f,
+                                    center = Offset(engine.planeX * sx, engine.planeY * sy)
+                                )
+                            }
+
+                            // Highlight nearby weapon crates when unarmed
+                            if (hud.dropState == DropState.LANDED && !hud.hasWeapon) {
+                                engine.lootDrops.forEach { drop ->
+                                    if (drop.type == LootType.WEAPON) {
+                                        drawCircle(FlameOrange, radius = 2.3f, center = Offset(drop.x * sx, drop.y * sy))
+                                    }
+                                }
+                            }
+
                             // Combatants & Player FOV cone
                             val p = engine.player
-                            val px = p.x * sx
-                            val py = p.y * sy
-                            val coneLen = 16f
-                            val conePath = Path().apply {
-                                moveTo(px, py)
-                                lineTo(px + cos(controller.camYawRad - 0.42f) * coneLen, py + sin(controller.camYawRad - 0.42f) * coneLen)
-                                lineTo(px + cos(controller.camYawRad + 0.42f) * coneLen, py + sin(controller.camYawRad + 0.42f) * coneLen)
-                                close()
+                            if (p.dropState != DropState.IN_PLANE) {
+                                val px = p.x * sx
+                                val py = p.y * sy
+                                val coneLen = 16f
+                                val conePath = Path().apply {
+                                    moveTo(px, py)
+                                    lineTo(px + cos(controller.camYawRad - 0.42f) * coneLen, py + sin(controller.camYawRad - 0.42f) * coneLen)
+                                    lineTo(px + cos(controller.camYawRad + 0.42f) * coneLen, py + sin(controller.camYawRad + 0.42f) * coneLen)
+                                    close()
+                                }
+                                drawPath(conePath, GoldCoin.copy(alpha = 0.30f))
                             }
-                            drawPath(conePath, GoldCoin.copy(alpha = 0.30f))
 
-                            engine.combatants.filter { it.alive }.forEach { c ->
+                            engine.combatants.filter { it.alive && it.dropState != DropState.IN_PLANE }.forEach { c ->
                                 drawCircle(
                                     color = when {
                                         c.isPlayer -> GoldCoin
@@ -404,14 +435,38 @@ fun MatchScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            if (hud.dropTimerSec > 0f) {
-                Surface(color = FlameOrange, shape = RoundedCornerShape(10.dp)) {
-                    Text(
-                        text = "3D PARACHUTE LANDING ON BERMUDA...",
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
-                        color = NightNavy,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                    )
+            when (hud.dropState) {
+                DropState.IN_PLANE -> {
+                    Surface(color = FlameOrange, shape = RoundedCornerShape(10.dp)) {
+                        Text(
+                            text = "DROP PLANE OVER ${hud.currentPoiName} • TAP EJECT TO JUMP!",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
+                            color = NightNavy,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                DropState.PARACHUTING -> {
+                    Surface(color = DiamondCyan, shape = RoundedCornerShape(10.dp)) {
+                        Text(
+                            text = "PARACHUTE DEPLOYED • STEER WITH JOYSTICK!",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
+                            color = NightNavy,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                DropState.LANDED -> {
+                    if (!hud.hasWeapon) {
+                        Surface(color = FlameOrange, shape = RoundedCornerShape(10.dp)) {
+                            Text(
+                                text = "UNARMED! RUN OVER AN ORANGE CRATE FOR A GUN!",
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
+                                color = NightNavy,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                 }
             }
             if (hud.zoneWarning) {
@@ -443,19 +498,36 @@ fun MatchScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            // Left: Virtual Movement Joystick
-            VirtualJoystickPad(
-                label = "MOVE",
-                accent = DiamondCyan,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .size(116.dp)
-                    .testTag("move_joystick"),
-                onVectorChanged = { vec ->
-                    controller.joyX = vec.x
-                    controller.joyY = vec.y
+            if (hud.dropState != DropState.IN_PLANE) {
+                // Left: Virtual Movement / Parachute Steering Joystick
+                VirtualJoystickPad(
+                    label = if (hud.dropState == DropState.PARACHUTING) "GLIDE" else "MOVE",
+                    accent = if (hud.dropState == DropState.PARACHUTING) GoldCoin else DiamondCyan,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .size(116.dp)
+                        .testTag("move_joystick"),
+                    onVectorChanged = { vec ->
+                        controller.joyX = vec.x
+                        controller.joyY = vec.y
+                    }
+                )
+            } else {
+                // Plane Map Shortcut on Bottom-Left
+                Button(
+                    onClick = { showFullMap = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = TacticalSlate.copy(alpha = 0.9f), contentColor = GoldCoin),
+                    border = BorderStroke(1.dp, GoldCoin),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .height(48.dp)
+                ) {
+                    Icon(Icons.Filled.Map, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("PIN DROP ON MAP", style = MaterialTheme.typography.labelLarge)
                 }
-            )
+            }
 
             // Center: HP / Armor / Weapon Ammo Bar
             Surface(
@@ -478,11 +550,15 @@ fun MatchScreen(
                         Text(
                             text = hud.weaponName,
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = GoldCoin,
+                            color = if (hud.hasWeapon) GoldCoin else FlameOrange,
                             maxLines = 1
                         )
                         Text(
-                            text = if (hud.isReloading) "RELOAD..." else "${hud.ammo}/${hud.magSize}",
+                            text = when {
+                                !hud.hasWeapon -> "LOOT"
+                                hud.isReloading -> "RELOAD..."
+                                else -> "${hud.ammo}/${hud.magSize}"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = DiamondCyan
                         )
@@ -507,117 +583,152 @@ fun MatchScreen(
                 }
             }
 
-            // Right: Scope + Jump + Crouch + Skill + Medkit + Gloo + Reload + Big Fire Button
-            Row(
-                modifier = Modifier.align(Alignment.BottomEnd),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        ActionUtilityButton(
-                            label = if (hud.skillCooldownSec > 0) "${hud.skillCooldownSec}s" else "SKILL",
-                            icon = Icons.Filled.Bolt,
-                            tint = if (hud.skillCooldownSec > 0) TextSecondary else MythicGold,
-                            testTag = "skill_button",
-                            onClick = { controller.enqueue { engine.activateCharacterSkill() } }
-                        )
-                        ActionUtilityButton(
-                            label = "${hud.medkits}",
-                            icon = Icons.Filled.LocalHospital,
-                            tint = SquadEmerald,
-                            testTag = "medkit_button",
-                            onClick = { controller.enqueue { engine.useMedkit() } }
-                        )
-                        ActionUtilityButton(
-                            label = "${hud.glooWalls}",
-                            icon = Icons.Filled.Shield,
-                            tint = DiamondCyan,
-                            testTag = "gloo_button",
-                            onClick = { controller.enqueue { engine.deployGlooWall() } }
-                        )
-                        ActionUtilityButton(
-                            label = "R",
-                            icon = Icons.Filled.Refresh,
-                            tint = GoldCoin,
-                            testTag = "reload_button",
-                            onClick = { controller.enqueue { engine.triggerReload() } }
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        ActionUtilityButton(
-                            label = if (hud.isScoped) "2X" else "AIM",
-                            icon = Icons.Filled.CenterFocusStrong,
-                            tint = if (hud.isScoped) FlameOrange else TextPrimary,
-                            testTag = "scope_button",
-                            onClick = { controller.enqueue { engine.toggleScope() } }
-                        )
-                        ActionUtilityButton(
-                            label = if (hud.isCrouched) "UP" else "DUCK",
-                            icon = Icons.Filled.KeyboardArrowDown,
-                            tint = if (hud.isCrouched) GoldCoin else TextPrimary,
-                            testTag = "crouch_button",
-                            onClick = { controller.enqueue { engine.toggleCrouch() } }
-                        )
-                        ActionUtilityButton(
-                            label = "JUMP",
-                            icon = Icons.Filled.ArrowUpward,
-                            tint = SquadEmerald,
-                            testTag = "jump_button",
-                            onClick = { controller.enqueue { engine.triggerJump() } }
-                        )
-                    }
-                }
-
-                // Big Free Fire-Style Fire Button (Tap + Drag to aim 3D camera while shooting!)
-                Box(
+            // Right: Either Big Plane EJECT Button OR Combat Controls
+            if (hud.dropState == DropState.IN_PLANE) {
+                Button(
+                    onClick = { controller.enqueue { engine.ejectFromPlane() } },
+                    colors = ButtonDefaults.buttonColors(containerColor = FlameOrange, contentColor = NightNavy),
+                    shape = CircleShape,
                     modifier = Modifier
-                        .size(84.dp)
-                        .clip(CircleShape)
-                        .background(if (isFiringUi) BooyahCrimson else FlameOrange)
-                        .pointerInput(controller) {
-                            detectTapGestures(
-                                onPress = {
-                                    isFiringUi = true
-                                    controller.isFiring = true
-                                    tryAwaitRelease()
-                                    isFiringUi = false
-                                    controller.isFiring = false
-                                }
-                            )
-                        }
-                        .pointerInput(controller) {
-                            detectDragGestures(
-                                onDragStart = {
-                                    isFiringUi = true
-                                    controller.isFiring = true
-                                },
-                                onDragEnd = {
-                                    isFiringUi = false
-                                    controller.isFiring = false
-                                },
-                                onDragCancel = {
-                                    isFiringUi = false
-                                    controller.isFiring = false
-                                },
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-                                    val sens = if (hud.isScoped) 0.0036f else 0.0056f
-                                    controller.camYawRad += dragAmount.x * sens
-                                    controller.camPitchRad = (controller.camPitchRad + dragAmount.y * sens * 0.7f)
-                                        .coerceIn(-0.22f, 0.78f)
-                                }
-                            )
-                        }
-                        .testTag("fire_button"),
-                    contentAlignment = Alignment.Center
+                        .align(Alignment.BottomEnd)
+                        .size(94.dp)
+                        .testTag("eject_plane_button")
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Filled.MyLocation, contentDescription = "Fire", tint = NightNavy, modifier = Modifier.size(28.dp))
-                        Text("FIRE", style = MaterialTheme.typography.labelSmall, color = NightNavy, fontWeight = FontWeight.ExtraBold)
+                        Icon(Icons.Filled.ArrowUpward, contentDescription = "Eject from plane", modifier = Modifier.size(28.dp))
+                        Text("EJECT", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            } else if (hud.dropState == DropState.LANDED) {
+                Row(
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            ActionUtilityButton(
+                                label = if (hud.skillCooldownSec > 0) "${hud.skillCooldownSec}s" else "SKILL",
+                                icon = Icons.Filled.Bolt,
+                                tint = if (hud.skillCooldownSec > 0) TextSecondary else MythicGold,
+                                testTag = "skill_button",
+                                onClick = { controller.enqueue { engine.activateCharacterSkill() } }
+                            )
+                            ActionUtilityButton(
+                                label = "${hud.medkits}",
+                                icon = Icons.Filled.LocalHospital,
+                                tint = SquadEmerald,
+                                testTag = "medkit_button",
+                                onClick = { controller.enqueue { engine.useMedkit() } }
+                            )
+                            ActionUtilityButton(
+                                label = "${hud.glooWalls}",
+                                icon = Icons.Filled.Shield,
+                                tint = DiamondCyan,
+                                testTag = "gloo_button",
+                                onClick = { controller.enqueue { engine.deployGlooWall() } }
+                            )
+                            ActionUtilityButton(
+                                label = "R",
+                                icon = Icons.Filled.Refresh,
+                                tint = GoldCoin,
+                                testTag = "reload_button",
+                                onClick = { controller.enqueue { engine.triggerReload() } }
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            ActionUtilityButton(
+                                label = if (hud.isScoped) "2X" else "AIM",
+                                icon = Icons.Filled.CenterFocusStrong,
+                                tint = if (hud.isScoped) FlameOrange else TextPrimary,
+                                testTag = "scope_button",
+                                onClick = { controller.enqueue { engine.toggleScope() } }
+                            )
+                            ActionUtilityButton(
+                                label = if (hud.isCrouched) "UP" else "DUCK",
+                                icon = Icons.Filled.KeyboardArrowDown,
+                                tint = if (hud.isCrouched) GoldCoin else TextPrimary,
+                                testTag = "crouch_button",
+                                onClick = { controller.enqueue { engine.toggleCrouch() } }
+                            )
+                            ActionUtilityButton(
+                                label = "JUMP",
+                                icon = Icons.Filled.ArrowUpward,
+                                tint = SquadEmerald,
+                                testTag = "jump_button",
+                                onClick = { controller.enqueue { engine.triggerJump() } }
+                            )
+                        }
+                    }
+
+                    // Big Free Fire-Style Fire Button (disabled appearance until gun looted)
+                    Box(
+                        modifier = Modifier
+                            .size(84.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when {
+                                    !hud.hasWeapon -> CardSlate
+                                    isFiringUi -> BooyahCrimson
+                                    else -> FlameOrange
+                                }
+                            )
+                            .pointerInput(controller, hud.hasWeapon) {
+                                if (!hud.hasWeapon) return@pointerInput
+                                detectTapGestures(
+                                    onPress = {
+                                        isFiringUi = true
+                                        controller.isFiring = true
+                                        tryAwaitRelease()
+                                        isFiringUi = false
+                                        controller.isFiring = false
+                                    }
+                                )
+                            }
+                            .pointerInput(controller, hud.hasWeapon) {
+                                if (!hud.hasWeapon) return@pointerInput
+                                detectDragGestures(
+                                    onDragStart = {
+                                        isFiringUi = true
+                                        controller.isFiring = true
+                                    },
+                                    onDragEnd = {
+                                        isFiringUi = false
+                                        controller.isFiring = false
+                                    },
+                                    onDragCancel = {
+                                        isFiringUi = false
+                                        controller.isFiring = false
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        val sens = if (hud.isScoped) 0.0036f else 0.0056f
+                                        controller.camYawRad += dragAmount.x * sens
+                                        controller.camPitchRad = (controller.camPitchRad + dragAmount.y * sens * 0.7f)
+                                            .coerceIn(-0.22f, 0.78f)
+                                    }
+                                )
+                            }
+                            .testTag("fire_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                Icons.Filled.MyLocation,
+                                contentDescription = if (hud.hasWeapon) "Fire" else "Find weapon first",
+                                tint = if (hud.hasWeapon) NightNavy else TextSecondary,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Text(
+                                text = if (hud.hasWeapon) "FIRE" else "NO GUN",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (hud.hasWeapon) NightNavy else TextSecondary,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                     }
                 }
             }
@@ -976,8 +1087,34 @@ private fun BermudaFullMapOverlay(
                         drawCircle(NightNavy, radius = 4f, center = Offset(px, py))
                     }
 
+                    // Plane Flight Path & Live Plane Marker on Full Map
+                    if (engine.mode == GameModeType.BR_RANKED && engine.planeProgress < 1f) {
+                        drawLine(
+                            color = GoldCoin.copy(alpha = 0.85f),
+                            start = Offset(pad + engine.planeStartX * sx, pad + engine.planeStartY * sy),
+                            end = Offset(pad + engine.planeEndX * sx, pad + engine.planeEndY * sy),
+                            strokeWidth = 3f,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))
+                        )
+                        val plX = pad + engine.planeX * sx
+                        val plY = pad + engine.planeY * sy
+                        drawCircle(FlameOrange, radius = 10f, center = Offset(plX, plY))
+                        drawCircle(Color.White, radius = 4.5f, center = Offset(plX, plY))
+                    }
+
+                    // Weapon Crate markers on Full Map
+                    engine.lootDrops.forEach { drop ->
+                        if (drop.type == LootType.WEAPON) {
+                            drawCircle(
+                                color = FlameOrange.copy(alpha = 0.7f),
+                                radius = 3.5f,
+                                center = Offset(pad + drop.x * sx, pad + drop.y * sy)
+                            )
+                        }
+                    }
+
                     // Player & Friendly Teammates
-                    engine.combatants.filter { it.alive && it.isFriendly }.forEach { c ->
+                    engine.combatants.filter { it.alive && it.isFriendly && it.dropState != DropState.IN_PLANE }.forEach { c ->
                         val px = pad + c.x * sx
                         val py = pad + c.y * sy
                         if (c.isPlayer) {
