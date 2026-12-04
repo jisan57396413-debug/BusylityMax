@@ -11,18 +11,30 @@ import com.example.ui.theme.FlameOrange
 import com.example.ui.theme.GoldCoin
 import com.example.ui.theme.SquadEmerald
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 
+data class MapPoi(
+    val name: String,
+    val x: Float,
+    val y: Float,
+    val isMajor: Boolean = true
+)
+
 data class ObstacleRect(
     val x: Float,
     val y: Float,
     val w: Float,
     val h: Float,
-    val isTree: Boolean = false
+    val isTree: Boolean = false,
+    val height: Float = if (isTree) 110f else 82f,
+    val isTower: Boolean = false,
+    val wallColor: Color = if (isTree) Color(0xFF2B5939) else Color(0xFF566070),
+    val roofColor: Color = if (isTree) Color(0xFF397049) else Color(0xFF7B483A)
 )
 
 data class GlooWallObj(
@@ -66,7 +78,12 @@ data class Combatant(
     val skinTone: Color = Color(0xFFE0B08B),
     var aiTargetX: Float = 0f,
     var aiTargetY: Float = 0f,
-    var aiMoveTimer: Float = 0f
+    var aiMoveTimer: Float = 0f,
+    var jumpHeight: Float = 0f,
+    var jumpVel: Float = 0f,
+    var isCrouched: Boolean = false,
+    var walkPhase: Float = 0f,
+    var muzzleFlashTimer: Float = 0f
 )
 
 data class Projectile(
@@ -75,8 +92,10 @@ data class Projectile(
     val isFriendlyTeam: Boolean,
     var x: Float,
     var y: Float,
+    var z: Float = 26f,
     val vx: Float,
     val vy: Float,
+    val vz: Float = 0f,
     val damage: Int,
     var remainingDist: Float,
     val color: Color,
@@ -119,7 +138,12 @@ data class MatchHudSnapshot(
     val killFeedBanner: String?,
     val matchFinished: Boolean,
     val placement: Int,
-    val roundsWon: Int
+    val roundsWon: Int,
+    val isCrouched: Boolean = false,
+    val isScoped: Boolean = false,
+    val currentPoiName: String = "BERMUDA",
+    val hitMarkerActive: Boolean = false,
+    val waypointActive: Boolean = false
 )
 
 class BattleEngine(
@@ -143,6 +167,7 @@ class BattleEngine(
     }
 
     private var nextId = 100
+    val mapPois = mutableListOf<MapPoi>()
     val obstacles = mutableListOf<ObstacleRect>()
     val glooWalls = mutableListOf<GlooWallObj>()
     val lootDrops = mutableListOf<LootDrop>()
@@ -153,6 +178,9 @@ class BattleEngine(
     var zoneCenterX = worldWidth / 2f
     var zoneCenterY = worldHeight / 2f
     var zoneRadius = if (mode == GameModeType.BR_RANKED) 1480f else 1500f
+    var nextZoneCenterX = worldWidth * 0.52f
+    var nextZoneCenterY = worldHeight * 0.48f
+    var nextZoneRadius = if (mode == GameModeType.BR_RANKED) 680f else 1500f
     private val minZoneRadius = 210f
 
     private val character = GameCatalog.characterById(characterId)
@@ -168,9 +196,14 @@ class BattleEngine(
     var csRound = 1
     var csCash = 950
     var showCsShop = mode == GameModeType.CS_RANKED
-    var dropTimerSec = if (mode == GameModeType.BR_RANKED) 1.5f else 0f
+    var dropTimerSec = if (mode == GameModeType.BR_RANKED) 2.2f else 0f
     var killFeedBanner: String? = null
     private var killFeedTimer = 0f
+
+    var isScoped = false
+    var hitMarkerTimer = 0f
+    var mapWaypointX: Float? = null
+    var mapWaypointY: Float? = null
 
     var skillCooldown = 0f
     var skillActiveTimer = 0f
@@ -205,6 +238,7 @@ class BattleEngine(
     private val headshotChance = if (character.id == "char_nova") 0.30f else 0.18f
 
     init {
+        buildMapPois()
         buildMapObstacles()
         setupRoundOrMatch(resetScores = true)
     }
@@ -212,27 +246,77 @@ class BattleEngine(
     val player: Combatant
         get() = combatants.first { it.isPlayer }
 
+    private fun buildMapPois() {
+        mapPois.clear()
+        when (mode) {
+            GameModeType.BR_RANKED -> {
+                mapPois.addAll(
+                    listOf(
+                        MapPoi("OBSERVATORY", 430f, 410f, isMajor = true),
+                        MapPoi("SHIPYARD", 1040f, 350f, isMajor = false),
+                        MapPoi("MILL", 1770f, 470f, isMajor = true),
+                        MapPoi("CLOCK TOWER", 670f, 1020f, isMajor = true),
+                        MapPoi("PEAK", 1210f, 1180f, isMajor = true),
+                        MapPoi("CAPE TOWN", 1810f, 1080f, isMajor = false),
+                        MapPoi("POCHINOK", 500f, 1810f, isMajor = true),
+                        MapPoi("BIMA SAKTI", 1210f, 1850f, isMajor = true),
+                        MapPoi("FACTORY", 1860f, 1810f, isMajor = true)
+                    )
+                )
+            }
+            GameModeType.CS_RANKED -> {
+                mapPois.addAll(
+                    listOf(
+                        MapPoi("ALPHA SPAWN", 180f, worldHeight / 2f),
+                        MapPoi("CLOCK TOWER", worldWidth / 2f, worldHeight / 2f),
+                        MapPoi("OMEGA SPAWN", worldWidth - 180f, worldHeight / 2f)
+                    )
+                )
+            }
+            GameModeType.LONE_WOLF -> {
+                mapPois.add(MapPoi("IRON CAGE", worldWidth / 2f, worldHeight / 2f))
+            }
+            GameModeType.TRAINING -> {
+                mapPois.add(MapPoi("TRAINING GROUND", worldWidth / 2f, worldHeight / 2f))
+            }
+        }
+    }
+
     private fun buildMapObstacles() {
         obstacles.clear()
         when (mode) {
             GameModeType.BR_RANKED -> {
                 val fixed = listOf(
-                    ObstacleRect(420f, 420f, 140f, 95f),
-                    ObstacleRect(980f, 380f, 150f, 100f),
-                    ObstacleRect(1660f, 480f, 140f, 95f),
-                    ObstacleRect(620f, 1020f, 150f, 105f),
-                    ObstacleRect(1140f, 1140f, 140f, 130f),
-                    ObstacleRect(1680f, 1060f, 150f, 100f),
-                    ObstacleRect(480f, 1740f, 145f, 105f),
-                    ObstacleRect(1140f, 1820f, 155f, 100f),
-                    ObstacleRect(1780f, 1740f, 140f, 110f)
+                    // Observatory radar & compound
+                    ObstacleRect(360f, 360f, 150f, 100f, height = 105f, wallColor = Color(0xFF606D7E), roofColor = Color(0xFF3A495E)),
+                    ObstacleRect(540f, 420f, 95f, 80f, height = 65f, wallColor = Color(0xFF7D6C56), roofColor = Color(0xFF9C6644)),
+                    // Shipyard & Hangars
+                    ObstacleRect(960f, 320f, 165f, 105f, height = 88f, wallColor = Color(0xFF4F6478), roofColor = Color(0xFF2B4C7E)),
+                    // Mill warehouses
+                    ObstacleRect(1660f, 440f, 155f, 110f, height = 96f, wallColor = Color(0xFF6B5B4B), roofColor = Color(0xFF8C4A32)),
+                    ObstacleRect(1840f, 520f, 85f, 85f, height = 58f, wallColor = Color(0xFF73624D), roofColor = Color(0xFF9E6B42)),
+                    // Clock Tower (iconic tall spire + manor)
+                    ObstacleRect(610f, 960f, 130f, 130f, height = 190f, isTower = true, wallColor = Color(0xFF6F665E), roofColor = Color(0xFF964234)),
+                    ObstacleRect(775f, 1010f, 115f, 90f, height = 74f, wallColor = Color(0xFF776C5D), roofColor = Color(0xFF8C4638)),
+                    // Peak Manor & Outposts
+                    ObstacleRect(1140f, 1100f, 150f, 140f, height = 115f, wallColor = Color(0xFF646C7A), roofColor = Color(0xFF8E3B2E)),
+                    ObstacleRect(1320f, 1160f, 90f, 85f, height = 62f, wallColor = Color(0xFF736452), roofColor = Color(0xFF9A6840)),
+                    // Cape Town houses
+                    ObstacleRect(1720f, 1030f, 150f, 105f, height = 84f, wallColor = Color(0xFF7E6B58), roofColor = Color(0xFFA84C35)),
+                    // Pochinok village
+                    ObstacleRect(430f, 1730f, 145f, 110f, height = 82f, wallColor = Color(0xFF7A6D5C), roofColor = Color(0xFF914334)),
+                    ObstacleRect(610f, 1780f, 95f, 80f, height = 58f, wallColor = Color(0xFF6E6254), roofColor = Color(0xFF7D5338)),
+                    // Bima Sakti Strip & Tower
+                    ObstacleRect(1140f, 1780f, 150f, 115f, height = 148f, isTower = true, wallColor = Color(0xFF566070), roofColor = Color(0xFF3E4A5C)),
+                    // Factory Industrial Plant
+                    ObstacleRect(1760f, 1720f, 165f, 125f, height = 112f, wallColor = Color(0xFF4E5968), roofColor = Color(0xFF7A442E))
                 )
                 obstacles.addAll(fixed)
-                repeat(20) {
+                repeat(28) {
                     val tx = Random.nextFloat() * (worldWidth - 260f) + 130f
                     val ty = Random.nextFloat() * (worldHeight - 260f) + 130f
-                    if (obstacles.none { hypot(it.x - tx, it.y - ty) < 160f }) {
-                        obstacles.add(ObstacleRect(tx, ty, 62f, 62f, isTree = true))
+                    if (obstacles.none { hypot(it.x - tx, it.y - ty) < 150f }) {
+                        obstacles.add(ObstacleRect(tx, ty, 56f, 56f, isTree = true, height = 118f))
                     }
                 }
             }
@@ -241,20 +325,20 @@ class BattleEngine(
                 val cy = worldHeight / 2f
                 obstacles.addAll(
                     listOf(
-                        ObstacleRect(cx - 55f, cy - 60f, 110f, 120f),
-                        ObstacleRect(cx - 260f, cy - 170f, 90f, 80f),
-                        ObstacleRect(cx + 170f, cy - 170f, 90f, 80f),
-                        ObstacleRect(cx - 260f, cy + 90f, 90f, 80f),
-                        ObstacleRect(cx + 170f, cy + 90f, 90f, 80f)
+                        ObstacleRect(cx - 55f, cy - 60f, 110f, 120f, height = 140f, isTower = true, wallColor = Color(0xFF606878), roofColor = Color(0xFF8C4134)),
+                        ObstacleRect(cx - 260f, cy - 170f, 90f, 80f, height = 74f, wallColor = Color(0xFF6E6153), roofColor = Color(0xFF8F5838)),
+                        ObstacleRect(cx + 170f, cy - 170f, 90f, 80f, height = 74f, wallColor = Color(0xFF6E6153), roofColor = Color(0xFF8F5838)),
+                        ObstacleRect(cx - 260f, cy + 90f, 90f, 80f, height = 74f, wallColor = Color(0xFF566375), roofColor = Color(0xFF3C4B61)),
+                        ObstacleRect(cx + 170f, cy + 90f, 90f, 80f, height = 74f, wallColor = Color(0xFF566375), roofColor = Color(0xFF3C4B61))
                     )
                 )
             }
             GameModeType.TRAINING -> {
                 obstacles.addAll(
                     listOf(
-                        ObstacleRect(340f, 260f, 80f, 120f),
-                        ObstacleRect(340f, 520f, 80f, 120f),
-                        ObstacleRect(760f, 360f, 70f, 130f)
+                        ObstacleRect(340f, 260f, 80f, 120f, height = 72f, wallColor = Color(0xFF6C5F4E), roofColor = Color(0xFF9E6B42)),
+                        ObstacleRect(340f, 520f, 80f, 120f, height = 72f, wallColor = Color(0xFF6C5F4E), roofColor = Color(0xFF9E6B42)),
+                        ObstacleRect(760f, 360f, 70f, 130f, height = 84f, wallColor = Color(0xFF535E6E), roofColor = Color(0xFF39475C))
                     )
                 )
             }
@@ -278,7 +362,7 @@ class BattleEngine(
 
         when (mode) {
             GameModeType.BR_RANKED -> {
-                val pPos = findSafeSpawn(worldWidth / 2f, worldHeight / 2f)
+                val pPos = findSafeSpawn(worldWidth / 2f - 160f, worldHeight / 2f + 120f)
                 combatants.add(
                     Combatant(
                         id = 1,
@@ -287,6 +371,7 @@ class BattleEngine(
                         isFriendly = true,
                         x = pPos.x,
                         y = pPos.y,
+                        angle = -0.6f,
                         hp = maxPlayerHp,
                         maxHp = maxPlayerHp,
                         armor = startArmor,
@@ -297,7 +382,6 @@ class BattleEngine(
                         skinTone = character.skinTone
                     )
                 )
-                // 24 distinct realistic AI opponents (25 total!)
                 val botNames = listOf(
                     "Viper_FF", "KobraX", "NinjaBooyah", "AlokFan", "ChronoBot",
                     "KellyDash", "Hayato99", "MocoSpy", "WukongPro", "SkylerZ",
@@ -307,7 +391,7 @@ class BattleEngine(
                 )
                 botNames.forEachIndexed { idx, bName ->
                     val angle = (idx.toFloat() / botNames.size) * (2f * PI.toFloat())
-                    val dist = 420f + Random.nextFloat() * 640f
+                    val dist = 360f + Random.nextFloat() * 680f
                     val rawX = (worldWidth / 2f + cos(angle) * dist).coerceIn(110f, worldWidth - 110f)
                     val rawY = (worldHeight / 2f + sin(angle) * dist).coerceIn(110f, worldHeight - 110f)
                     val pos = findSafeSpawn(rawX, rawY)
@@ -332,7 +416,7 @@ class BattleEngine(
                         )
                     )
                 }
-                repeat(28) {
+                repeat(32) {
                     val lx = Random.nextFloat() * (worldWidth - 200f) + 100f
                     val ly = Random.nextFloat() * (worldHeight - 200f) + 100f
                     val pos = findSafeSpawn(lx, ly)
@@ -357,6 +441,7 @@ class BattleEngine(
                         isFriendly = true,
                         x = 140f,
                         y = worldHeight / 2f,
+                        angle = 0f,
                         hp = maxPlayerHp,
                         maxHp = maxPlayerHp,
                         armor = startArmor,
@@ -419,6 +504,7 @@ class BattleEngine(
                         isFriendly = true,
                         x = 150f,
                         y = worldHeight / 2f,
+                        angle = 0f,
                         hp = maxPlayerHp,
                         maxHp = maxPlayerHp,
                         armor = startArmor + 15f,
@@ -458,6 +544,7 @@ class BattleEngine(
                         isFriendly = true,
                         x = 180f,
                         y = worldHeight / 2f,
+                        angle = 0f,
                         hp = maxPlayerHp,
                         maxHp = maxPlayerHp,
                         armor = 100f,
@@ -505,6 +592,33 @@ class BattleEngine(
             }
         }
         return Offset(cx, cy)
+    }
+
+    fun triggerJump() {
+        val p = player
+        if (!p.alive || p.jumpHeight > 0.5f) return
+        p.isCrouched = false
+        p.jumpVel = 92f
+    }
+
+    fun toggleCrouch() {
+        val p = player
+        if (!p.alive) return
+        p.isCrouched = !p.isCrouched
+    }
+
+    fun toggleScope() {
+        isScoped = !isScoped
+    }
+
+    fun setWaypoint(x: Float, y: Float) {
+        mapWaypointX = x.coerceIn(40f, worldWidth - 40f)
+        mapWaypointY = y.coerceIn(40f, worldHeight - 40f)
+    }
+
+    fun clearWaypoint() {
+        mapWaypointX = null
+        mapWaypointY = null
     }
 
     fun activateCharacterSkill() {
@@ -582,7 +696,8 @@ class BattleEngine(
         moveDirY: Float,
         isFiring: Boolean,
         manualAimX: Float,
-        manualAimY: Float
+        manualAimY: Float,
+        camYawRad: Float? = null
     ) {
         if (matchFinished) return
         val dt = dtSec.coerceIn(0.005f, 0.05f)
@@ -590,6 +705,10 @@ class BattleEngine(
         if (killFeedTimer > 0f) {
             killFeedTimer -= dt
             if (killFeedTimer <= 0f) killFeedBanner = null
+        }
+
+        if (hitMarkerTimer > 0f) {
+            hitMarkerTimer = (hitMarkerTimer - dt).coerceAtLeast(0f)
         }
 
         if (dropTimerSec > 0f) {
@@ -602,7 +721,6 @@ class BattleEngine(
         if (skillCooldown > 0f) skillCooldown = (skillCooldown - dt).coerceAtLeast(0f)
         if (skillActiveTimer > 0f) skillActiveTimer = (skillActiveTimer - dt).coerceAtLeast(0f)
 
-        // Master Z passive HP regeneration
         if (character.id == "char_masterz" && player.alive && player.hp < player.maxHp) {
             passiveRegenTick += dt
             if (passiveRegenTick >= 1f) {
@@ -626,28 +744,73 @@ class BattleEngine(
             if (t.ttl <= 0f) textIter.remove()
         }
 
+        combatants.forEach { c ->
+            if (c.muzzleFlashTimer > 0f) {
+                c.muzzleFlashTimer = (c.muzzleFlashTimer - dt).coerceAtLeast(0f)
+            }
+            if (c.jumpHeight > 0f || c.jumpVel != 0f) {
+                c.jumpHeight += c.jumpVel * dt
+                c.jumpVel -= 260f * dt
+                if (c.jumpHeight <= 0f) {
+                    c.jumpHeight = 0f
+                    c.jumpVel = 0f
+                }
+            }
+        }
+
         if (mode == GameModeType.BR_RANKED && zoneRadius > minZoneRadius) {
-            zoneRadius = (zoneRadius - 14f * dt).coerceAtLeast(minZoneRadius)
+            zoneRadius = (zoneRadius - 12f * dt).coerceAtLeast(minZoneRadius)
+            zoneCenterX += (nextZoneCenterX - zoneCenterX) * 0.015f * dt
+            zoneCenterY += (nextZoneCenterY - zoneCenterY) * 0.015f * dt
         }
 
         val p = player
         if (p.alive) {
+            if (camYawRad != null) {
+                p.angle = camYawRad
+            }
+
             val mag = hypot(moveDirX, moveDirY)
             if (mag > 0.08f) {
-                val nx = moveDirX / mag
-                val ny = moveDirY / mag
-                val skillSpeed = if (skillActiveTimer > 0f) 1.22f else 1.0f
-                val speed = 225f * moveSpeedBonus * skillSpeed * mag.coerceAtMost(1f)
-                moveCombatant(p, nx * speed * dt, ny * speed * dt)
-                if (hypot(manualAimX, manualAimY) < 0.1f && !isFiring) {
-                    p.angle = atan2(ny, nx)
+                val nx: Float
+                val ny: Float
+                if (camYawRad != null) {
+                    // Camera-relative movement in 3D TPS:
+                    // moveDirY < 0 (stick pushed UP) => forward along camYawRad
+                    // moveDirX > 0 (stick pushed RIGHT) => strafe right (camYawRad + PI/2)
+                    val forward = -moveDirY / mag
+                    val right = moveDirX / mag
+                    val cosY = cos(camYawRad)
+                    val sinY = sin(camYawRad)
+                    nx = forward * cosY - right * sinY
+                    ny = forward * sinY + right * cosY
+                } else {
+                    nx = moveDirX / mag
+                    ny = moveDirY / mag
+                    if (hypot(manualAimX, manualAimY) < 0.1f && !isFiring) {
+                        p.angle = atan2(ny, nx)
+                    }
                 }
+                val skillSpeed = if (skillActiveTimer > 0f) 1.22f else 1.0f
+                val crouchMult = if (p.isCrouched) 0.58f else 1.0f
+                val scopeMult = if (isScoped) 0.72f else 1.0f
+                val speed = 225f * moveSpeedBonus * skillSpeed * crouchMult * scopeMult * mag.coerceAtMost(1f)
+                moveCombatant(p, nx * speed * dt, ny * speed * dt)
+                p.walkPhase += dt * 11f * mag.coerceAtMost(1f)
+            }
+
+            // Clear waypoint once reached
+            val wx = mapWaypointX
+            val wy = mapWaypointY
+            if (wx != null && wy != null && hypot(wx - p.x, wy - p.y) < 50f) {
+                clearWaypoint()
+                addHitText(p.x, p.y - 32f, "WAYPOINT REACHED", GoldCoin)
             }
 
             val lootIter = lootDrops.iterator()
             while (lootIter.hasNext()) {
                 val drop = lootIter.next()
-                if (hypot(drop.x - p.x, drop.y - p.y) < 38f) {
+                if (hypot(drop.x - p.x, drop.y - p.y) < 42f) {
                     when (drop.type) {
                         LootType.MEDKIT -> {
                             medkits++
@@ -680,14 +843,31 @@ class BattleEngine(
                 }
             }
 
-            if (hypot(manualAimX, manualAimY) > 0.2f) {
-                p.angle = atan2(manualAimY, manualAimX)
+            if (camYawRad == null) {
+                if (hypot(manualAimX, manualAimY) > 0.2f) {
+                    p.angle = atan2(manualAimY, manualAimX)
+                } else if (isFiring) {
+                    val nearest = combatants
+                        .filter { it.alive && !it.isFriendly }
+                        .minByOrNull { hypot(it.x - p.x, it.y - p.y) }
+                    if (nearest != null && hypot(nearest.x - p.x, nearest.y - p.y) < p.weapon.range * rangeMult * 1.15f) {
+                        p.angle = atan2(nearest.y - p.y, nearest.x - p.x)
+                    }
+                }
             } else if (isFiring) {
-                val nearest = combatants
+                // Soft Free Fire aim-assist toward enemy inside forward aim cone
+                val maxCone = if (isScoped) 0.26f else 0.42f
+                val aimAssistTarget = combatants
                     .filter { it.alive && !it.isFriendly }
+                    .filter { enemy ->
+                        val d = hypot(enemy.x - p.x, enemy.y - p.y)
+                        if (d > p.weapon.range * rangeMult * 1.15f) return@filter false
+                        val toEnemy = atan2(enemy.y - p.y, enemy.x - p.x)
+                        abs(normalizeAngle(toEnemy - p.angle)) < maxCone
+                    }
                     .minByOrNull { hypot(it.x - p.x, it.y - p.y) }
-                if (nearest != null && hypot(nearest.x - p.x, nearest.y - p.y) < p.weapon.range * rangeMult * 1.15f) {
-                    p.angle = atan2(nearest.y - p.y, nearest.x - p.x)
+                if (aimAssistTarget != null) {
+                    p.angle = atan2(aimAssistTarget.y - p.y, aimAssistTarget.x - p.x)
                 }
             }
 
@@ -714,6 +894,13 @@ class BattleEngine(
         checkMatchOrRoundState()
     }
 
+    private fun normalizeAngle(a: Float): Float {
+        var r = a
+        while (r > PI.toFloat()) r -= (2f * PI.toFloat())
+        while (r < -PI.toFloat()) r += (2f * PI.toFloat())
+        return r
+    }
+
     private fun tickTimersAndFire(c: Combatant, dt: Float, shouldFire: Boolean, isPlayer: Boolean) {
         if (c.fireCooldown > 0f) c.fireCooldown -= dt
         if (c.isReloading) {
@@ -737,12 +924,15 @@ class BattleEngine(
             }
             val rateSec = (c.weapon.fireRateMs / 1000f) * if (isPlayer) fireRateBonus else 1.35f
             c.fireCooldown = rateSec
+            c.muzzleFlashTimer = 0.08f
 
+            val spreadFactor = if (isPlayer && isScoped) 0.45f else 1.0f
             repeat(c.weapon.pelletCount) {
-                val jitter = (Random.nextFloat() - 0.5f) * c.weapon.spreadRad * 2f
+                val jitter = (Random.nextFloat() - 0.5f) * c.weapon.spreadRad * 2f * spreadFactor
                 val shotAngle = c.angle + jitter
-                val speed = 840f
-                val isHeadshot = isPlayer && Random.nextFloat() < headshotChance
+                val speed = 880f
+                val hsRate = if (isPlayer && isScoped) headshotChance + 0.10f else headshotChance
+                val isHeadshot = isPlayer && Random.nextFloat() < hsRate
                 val kenjiBoost = if (isPlayer && character.id == "char_kenji" && c.hp < c.maxHp * 0.65f) 1.22f else 1.0f
                 val baseDmg = c.weapon.damage * kenjiBoost
                 val dmg = if (isHeadshot) (baseDmg * 1.65f).toInt() else baseDmg.toInt()
@@ -753,6 +943,7 @@ class BattleEngine(
                         isFriendlyTeam = c.isFriendly,
                         x = c.x + cos(shotAngle) * 24f,
                         y = c.y + sin(shotAngle) * 24f,
+                        z = if (c.isCrouched) 18f else 28f,
                         vx = cos(shotAngle) * speed,
                         vy = sin(shotAngle) * speed,
                         damage = if (isPlayer) dmg else (c.weapon.damage * 0.58f).toInt().coerceAtLeast(6),
@@ -770,6 +961,7 @@ class BattleEngine(
             bot.aiMoveTimer += dt
             val dy = sin(bot.aiMoveTimer * 2.2f) * 95f * dt
             moveCombatant(bot, 0f, dy)
+            bot.walkPhase += dt * 6f
             return
         }
 
@@ -783,6 +975,7 @@ class BattleEngine(
             val zAngle = atan2(zoneCenterY - bot.y, zoneCenterX - bot.x)
             moveCombatant(bot, cos(zAngle) * 145f * dt, sin(zAngle) * 145f * dt)
             bot.angle = zAngle
+            bot.walkPhase += dt * 8f
         } else if (target != null) {
             val dist = hypot(target.x - bot.x, target.y - bot.y)
             val aimAngle = atan2(target.y - bot.y, target.x - bot.x)
@@ -791,6 +984,7 @@ class BattleEngine(
             val desiredDist = bot.weapon.range * 0.65f
             if (dist > desiredDist) {
                 moveCombatant(bot, cos(aimAngle) * 125f * dt, sin(aimAngle) * 125f * dt)
+                bot.walkPhase += dt * 7f
             } else if (bot.aiMoveTimer <= 0f) {
                 val strafeAngle = aimAngle + (if (Random.nextBoolean()) 1.57f else -1.57f)
                 bot.aiTargetX = cos(strafeAngle)
@@ -798,6 +992,7 @@ class BattleEngine(
                 bot.aiMoveTimer = 0.8f + Random.nextFloat() * 0.9f
             } else {
                 moveCombatant(bot, bot.aiTargetX * 95f * dt, bot.aiTargetY * 95f * dt)
+                bot.walkPhase += dt * 6f
             }
 
             val canShoot = dist < bot.weapon.range * 1.05f && !hasObstacleBetween(bot.x, bot.y, target.x, target.y)
@@ -858,7 +1053,7 @@ class BattleEngine(
             }
 
             val victim = combatants.firstOrNull { c ->
-                c.alive && c.isFriendly != b.isFriendlyTeam && hypot(c.x - b.x, c.y - b.y) < 23f
+                c.alive && c.isFriendly != b.isFriendlyTeam && hypot(c.x - b.x, c.y - b.y) < 25f
             }
             if (victim != null) {
                 var remainingDmg = b.damage.toFloat()
@@ -871,6 +1066,7 @@ class BattleEngine(
                 val killer = combatants.firstOrNull { it.id == b.ownerId }
                 if (killer?.isPlayer == true) {
                     totalDamage += b.damage
+                    hitMarkerTimer = 0.16f
                     addHitText(
                         victim.x,
                         victim.y - 24f,
@@ -976,6 +1172,10 @@ class BattleEngine(
         hitTexts.add(FloatingHitText(id = nextId++, x = x, y = y, text = text, color = color))
     }
 
+    fun nearestPoiName(x: Float, y: Float): String {
+        return mapPois.minByOrNull { hypot(it.x - x, it.y - y) }?.name ?: "BERMUDA"
+    }
+
     fun hudSnapshot(): MatchHudSnapshot {
         val p = player
         val distToZone = hypot(p.x - zoneCenterX, p.y - zoneCenterY)
@@ -1006,7 +1206,12 @@ class BattleEngine(
             killFeedBanner = killFeedBanner,
             matchFinished = matchFinished,
             placement = finalPlacement,
-            roundsWon = csYouScore
+            roundsWon = csYouScore,
+            isCrouched = p.isCrouched,
+            isScoped = isScoped,
+            currentPoiName = nearestPoiName(p.x, p.y),
+            hitMarkerActive = hitMarkerTimer > 0f,
+            waypointActive = mapWaypointX != null
         )
     }
 }

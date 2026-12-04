@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
@@ -63,6 +64,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -73,20 +75,18 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
 import com.example.data.GameCatalog
 import com.example.data.GameModeType
 import com.example.data.MatchHistoryEntity
 import com.example.data.MissionProgressEntity
 import com.example.data.PlayerProfileEntity
-import com.example.ui.components.BundleCharacterShowcase
+import com.example.engine3d.Lobby3DStage
 import com.example.ui.components.CartoonWeaponPreview
 import com.example.ui.components.CurrencyBar
 import com.example.ui.components.RarityBadge
@@ -150,10 +150,11 @@ fun LobbyScreen(
     var showMissionsDialog by remember { mutableStateOf(false) }
     var showExchangeDialog by remember { mutableStateOf(false) }
     var emoteBounce by remember { mutableStateOf(false) }
+    var emoteTrigger by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(emoteBounce) {
         if (emoteBounce) {
-            delay(500L)
+            delay(1250L)
             emoteBounce = false
         }
     }
@@ -173,112 +174,116 @@ fun LobbyScreen(
     )
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Full-Screen Realistic Military Helipad Lobby Backdrop
-        Image(
-            painter = painterResource(id = R.drawable.img_realistic_lobby_1796372337227),
-            contentDescription = "Busylity Max Tactical Lobby",
-            contentScale = ContentScale.Crop,
+        // FULL-SCREEN INTERACTIVE 3D LOBBY STAGE (Drag horizontally to rotate 360°)
+        Lobby3DStage(
+            character = equippedCharacter,
+            bundle = equippedBundle,
+            weapon = equippedWeapon,
+            emoteTrigger = emoteTrigger,
             modifier = Modifier.fillMaxSize()
         )
 
+        // Subtle Top & Bottom Gradient Vignettes for Crisp HUD Readability
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to NightNavy.copy(alpha = 0.72f),
-                        0.30f to NightNavy.copy(alpha = 0.14f),
-                        0.72f to NightNavy.copy(alpha = 0.25f),
-                        1f to NightNavy.copy(alpha = 0.90f)
-                    )
-                )
+                .fillMaxWidth()
+                .height(68.dp)
+                .align(Alignment.TopCenter)
+                .background(Brush.verticalGradient(listOf(NightNavy.copy(alpha = 0.72f), Color.Transparent)))
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(82.dp)
+                .align(Alignment.BottomCenter)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, NightNavy.copy(alpha = 0.78f))))
         )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 12.dp)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 1. TOP HUD BAR
+            // 1. LANDSCAPE TOP BAR
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = TacticalSlate.copy(alpha = 0.90f),
-                    border = BorderStroke(1.5.dp, rankTier.color.copy(alpha = 0.75f)),
-                    modifier = Modifier
-                        .testTag("profile_button")
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { showProfileDialog = true }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = TacticalSlate.copy(alpha = 0.88f),
+                        border = BorderStroke(1.5.dp, rankTier.color.copy(alpha = 0.75f)),
+                        modifier = Modifier
+                            .testTag("profile_button")
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { showProfileDialog = true }
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(FlameOrange, rankTier.color))),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "Lv${profile.level}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = NightNavy,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(FlameOrange, rankTier.color))),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Lv${profile.level}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    color = NightNavy,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = profile.nickname,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                                    color = TextPrimary,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "${rankTier.name} • ${profile.brRankPoints} RP",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                    color = rankTier.color
+                                )
+                            }
                         }
-                        Column {
-                            Text(
-                                text = profile.nickname,
-                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                                color = TextPrimary,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = "${rankTier.name} • ${profile.brRankPoints} RP",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = rankTier.color
-                            )
-                        }
+                    }
+
+                    Column {
+                        Text(
+                            text = "BUSYLITY MAX 3D",
+                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 16.sp),
+                            color = BlazeAmber
+                        )
+                        Text(
+                            text = "BERMUDA • ${equippedCharacter.name} (${equippedCharacter.skillName})",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = DiamondCyan
+                        )
                     }
                 }
 
-                CurrencyBar(
-                    gold = profile.gold,
-                    diamonds = profile.diamonds,
-                    onGoldClick = { showExchangeDialog = true },
-                    onDiamondClick = { showExchangeDialog = true }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Game Header + Daily/Sound Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "BUSYLITY MAX",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = BlazeAmber
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CurrencyBar(
+                        gold = profile.gold,
+                        diamonds = profile.diamonds,
+                        onGoldClick = { showExchangeDialog = true },
+                        onDiamondClick = { showExchangeDialog = true }
                     )
-                    Text(
-                        text = "BERMUDA TACTICAL • ${equippedCharacter.name} (${equippedCharacter.skillName})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = DiamondCyan
-                    )
-                }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = if (dailyAvailable) FlameOrange else TacticalSlate.copy(alpha = 0.85f),
@@ -289,7 +294,7 @@ fun LobbyScreen(
                             .clickable(onClick = onClaimDaily)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -297,11 +302,11 @@ fun LobbyScreen(
                                 imageVector = Icons.Filled.CardGiftcard,
                                 contentDescription = "Daily Reward",
                                 tint = if (dailyAvailable) NightNavy else GoldCoin,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 text = if (dailyAvailable) "CLAIM!" else "DAILY",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                 color = if (dailyAvailable) NightNavy else TextSecondary
                             )
                         }
@@ -310,7 +315,7 @@ fun LobbyScreen(
                     IconButton(
                         onClick = onToggleSound,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(TacticalSlate.copy(alpha = 0.85f))
                     ) {
@@ -318,59 +323,85 @@ fun LobbyScreen(
                             imageVector = if (profile.soundEnabled) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
                             contentDescription = "Sound toggle",
                             tint = TextPrimary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
 
-            // 2. CENTER FULL-SCREEN CHARACTER SHOWCASE
+            // 2. MIDDLE LANDSCAPE AREA: Left 2x3 Navigation Grid + Open Center 3D Character + Right Weapon/Emote Rail
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             ) {
+                // Left 2-Column Navigation Grid (fits cleanly in Landscape!)
                 Column(
                     modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = 70.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .align(Alignment.CenterStart)
+                        .padding(vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    BundleCharacterShowcase(
-                        bundle = equippedBundle,
-                        character = equippedCharacter,
-                        emoteBounce = emoteBounce,
-                        modifier = Modifier
-                            .width(225.dp)
-                            .height(305.dp)
-                            .clickable { emoteBounce = true }
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = TacticalSlate.copy(alpha = 0.90f),
-                        border = BorderStroke(1.dp, equippedCharacter.accentColor.copy(alpha = 0.7f)),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable(onClick = onOpenCharacters)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Filled.Bolt, contentDescription = null, tint = GoldCoin, modifier = Modifier.size(15.dp))
-                            Text(
-                                text = "${equippedCharacter.name} • ${equippedBundle.name}",
-                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
-                                color = TextPrimary,
-                                maxLines = 1
-                            )
-                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LobbySideTile(
+                            title = "LUCK\nROYALE",
+                            icon = Icons.Filled.Casino,
+                            accent = MythicGold,
+                            highlight = true,
+                            testTag = "nav_luck_royale",
+                            onClick = onOpenLuckRoyale
+                        )
+                        LobbySideTile(
+                            title = "CHARAC-\nTERS",
+                            icon = Icons.Filled.Person,
+                            accent = SquadEmerald,
+                            testTag = "nav_characters",
+                            onClick = onOpenCharacters
+                        )
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LobbySideTile(
+                            title = "STORE",
+                            icon = Icons.Filled.ShoppingBag,
+                            accent = DiamondCyan,
+                            testTag = "nav_store",
+                            onClick = onOpenStore
+                        )
+                        LobbySideTile(
+                            title = "VAULT",
+                            icon = Icons.Filled.Checkroom,
+                            accent = EpicPurple,
+                            testTag = "nav_vault",
+                            onClick = onOpenVault
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LobbySideTile(
+                            title = "WEAPON",
+                            icon = Icons.Filled.SportsEsports,
+                            accent = FlameOrange,
+                            testTag = "nav_weapon",
+                            onClick = onOpenWeapons
+                        )
+                        LobbySideTile(
+                            title = "QUESTS",
+                            icon = Icons.Filled.TaskAlt,
+                            accent = GoldCoin,
+                            badgeCount = readyMissionsCount,
+                            testTag = "nav_missions",
+                            onClick = { showMissionsDialog = true }
+                        )
+                    }
+                }
 
+                // Bottom-Center Character Tag + 360° Rotate Hint
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
                     AnimatedVisibility(
                         visible = emoteBounce,
                         enter = fadeIn(),
@@ -379,91 +410,61 @@ fun LobbyScreen(
                         Text(
                             text = "★ READY FOR BOOYAH! ★",
                             style = MaterialTheme.typography.labelLarge,
-                            color = GoldCoin,
-                            modifier = Modifier.padding(top = 4.dp)
+                            color = GoldCoin
                         )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = TacticalSlate.copy(alpha = 0.84f),
+                        border = BorderStroke(1.dp, equippedCharacter.accentColor.copy(alpha = 0.7f)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClick = onOpenCharacters)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Filled.Sync, contentDescription = "360 Rotate", tint = DiamondCyan, modifier = Modifier.size(14.dp))
+                            Text(
+                                text = "${equippedCharacter.name} • ${equippedBundle.name}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                color = TextPrimary,
+                                maxLines = 1
+                            )
+                            Icon(Icons.Filled.Bolt, contentDescription = null, tint = GoldCoin, modifier = Modifier.size(13.dp))
+                        }
                     }
                 }
 
-                // Left Vertical Sidebar Menu (with CHARACTERS added!)
+                // Right Floating Cards: Equipped Gun + 3D Emote + CS Rank
                 Column(
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    LobbySideTile(
-                        title = "LUCK\nROYALE",
-                        icon = Icons.Filled.Casino,
-                        accent = MythicGold,
-                        highlight = true,
-                        testTag = "nav_luck_royale",
-                        onClick = onOpenLuckRoyale
-                    )
-                    LobbySideTile(
-                        title = "CHARAC-\nTERS",
-                        icon = Icons.Filled.Person,
-                        accent = SquadEmerald,
-                        testTag = "nav_characters",
-                        onClick = onOpenCharacters
-                    )
-                    LobbySideTile(
-                        title = "STORE",
-                        icon = Icons.Filled.ShoppingBag,
-                        accent = DiamondCyan,
-                        testTag = "nav_store",
-                        onClick = onOpenStore
-                    )
-                    LobbySideTile(
-                        title = "VAULT",
-                        icon = Icons.Filled.Checkroom,
-                        accent = EpicPurple,
-                        testTag = "nav_vault",
-                        onClick = onOpenVault
-                    )
-                    LobbySideTile(
-                        title = "WEAPON",
-                        icon = Icons.Filled.SportsEsports,
-                        accent = FlameOrange,
-                        testTag = "nav_weapon",
-                        onClick = onOpenWeapons
-                    )
-                    LobbySideTile(
-                        title = "QUESTS",
-                        icon = Icons.Filled.TaskAlt,
-                        accent = GoldCoin,
-                        badgeCount = readyMissionsCount,
-                        testTag = "nav_missions",
-                        onClick = { showMissionsDialog = true }
-                    )
-                }
-
-                // Right Floating Cards: Equipped Gun + Emote + CS Rank
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.End
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = TacticalSlate.copy(alpha = 0.88f),
-                        border = BorderStroke(1.dp, equippedWeapon.rarity.color.copy(alpha = 0.5f)),
+                        border = BorderStroke(1.dp, equippedWeapon.rarity.color.copy(alpha = 0.6f)),
                         modifier = Modifier
-                            .width(104.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .width(116.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable(onClick = onOpenWeapons)
                     ) {
                         Column(
-                            modifier = Modifier.padding(8.dp),
+                            modifier = Modifier.padding(7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             CartoonWeaponPreview(
                                 weapon = equippedWeapon,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(34.dp)
+                                    .height(30.dp)
                             )
                             Text(
                                 text = equippedWeapon.name,
@@ -475,112 +476,119 @@ fun LobbyScreen(
                         }
                     }
 
-                    Surface(
-                        shape = CircleShape,
-                        color = ElevatedSlate.copy(alpha = 0.9f),
-                        border = BorderStroke(1.dp, GoldCoin.copy(alpha = 0.7f)),
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .clickable { emoteBounce = true }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.AutoAwesome,
-                                contentDescription = "Lobby Emote",
-                                tint = GoldCoin,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = TacticalSlate.copy(alpha = 0.88f),
-                        border = BorderStroke(1.dp, DiamondCyan.copy(alpha = 0.5f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = TacticalSlate.copy(alpha = 0.88f),
+                            border = BorderStroke(1.dp, DiamondCyan.copy(alpha = 0.55f))
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.MilitaryTech,
-                                contentDescription = "CS Rank",
-                                tint = DiamondCyan,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = "CS ★${profile.csRankStars}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextPrimary
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Quick Character Switcher Strip right above START
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp)
-            ) {
-                items(GameCatalog.characters, key = { it.id }) { char ->
-                    val owned = char.id in unlockedIds
-                    val selected = char.id == profile.equippedCharacterId
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (selected) char.accentColor.copy(alpha = 0.25f) else TacticalSlate.copy(alpha = 0.85f),
-                        border = BorderStroke(
-                            width = if (selected) 1.5.dp else 1.dp,
-                            color = if (selected) char.accentColor else if (owned) BorderGlow else BorderGlow.copy(alpha = 0.4f)
-                        ),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                if (owned) onEquipCharacter(char.id) else onOpenCharacters()
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.MilitaryTech,
+                                    contentDescription = "CS Rank",
+                                    tint = DiamondCyan,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "CS ★${profile.csRankStars}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextPrimary
+                                )
                             }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = ElevatedSlate.copy(alpha = 0.92f),
+                            border = BorderStroke(1.5.dp, GoldCoin.copy(alpha = 0.75f)),
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    emoteBounce = true
+                                    emoteTrigger++
+                                }
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(if (owned) char.accentColor else TextSecondary)
-                            )
-                            Text(
-                                text = char.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) char.accentColor else if (owned) TextPrimary else TextSecondary
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.AutoAwesome,
+                                    contentDescription = "3D Lobby Emote",
+                                    tint = GoldCoin,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // 3. BOTTOM MODE SELECTOR + START BUTTON
+            // 3. LANDSCAPE BOTTOM BAR: Quick Character Switcher + Squad + Mode Selector + START
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Quick Character Switcher Strip on Bottom-Left
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    items(GameCatalog.characters, key = { it.id }) { char ->
+                        val owned = char.id in unlockedIds
+                        val selected = char.id == profile.equippedCharacterId
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (selected) char.accentColor.copy(alpha = 0.25f) else TacticalSlate.copy(alpha = 0.86f),
+                            border = BorderStroke(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) char.accentColor else if (owned) BorderGlow else BorderGlow.copy(alpha = 0.4f)
+                            ),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    if (owned) onEquipCharacter(char.id) else onOpenCharacters()
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(if (owned) char.accentColor else TextSecondary)
+                                )
+                                Text(
+                                    text = char.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) char.accentColor else if (owned) TextPrimary else TextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Squad Selector
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = TacticalSlate.copy(alpha = 0.92f),
                     border = BorderStroke(1.dp, BorderGlow),
                     modifier = Modifier
-                        .height(58.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable(onClick = onCycleSquad)
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 12.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -588,44 +596,45 @@ fun LobbyScreen(
                             imageVector = Icons.Filled.Group,
                             contentDescription = "Squad size",
                             tint = DiamondCyan,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = if (selectedMode == GameModeType.CS_RANKED) "4v4" else profile.selectedSquadSize,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                             color = TextPrimary
                         )
                     }
                 }
 
+                // Mode Selector
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = CardSlate.copy(alpha = 0.94f),
                     border = BorderStroke(1.5.dp, BlazeAmber.copy(alpha = 0.7f)),
                     modifier = Modifier
-                        .weight(1f)
-                        .height(58.dp)
+                        .width(196.dp)
+                        .height(48.dp)
                         .testTag("mode_selector_button")
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable { showModeSheet = true }
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = selectedMode.title,
-                                style = MaterialTheme.typography.titleLarge.copy(fontSize = 15.sp),
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.sp),
                                 color = GoldCoin,
                                 maxLines = 1
                             )
                             Text(
-                                text = "${selectedMode.mapName} • ${selectedMode.rewardHint}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                text = "${selectedMode.mapName} • 3D",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                 color = TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -639,28 +648,29 @@ fun LobbyScreen(
                     }
                 }
 
+                // Giant Glowing START Button
                 Button(
                     onClick = { onStartMatch(selectedMode) },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = FlameOrange,
                         contentColor = NightNavy
                     ),
-                    shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 18.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
                     modifier = Modifier
-                        .height(58.dp)
+                        .height(48.dp)
                         .scale(startPulse)
                         .testTag("start_game_button")
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
                         contentDescription = null,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(2.dp))
                     Text(
                         text = "START",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 16.sp),
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
@@ -674,21 +684,23 @@ fun LobbyScreen(
             containerColor = TacticalSlate,
             contentWindowInsets = { WindowInsets(0) }
         ) {
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "SELECT GAME MODE",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = GoldCoin
-                )
-                GameModeType.entries.forEach { mode ->
+                item {
+                    Text(
+                        text = "SELECT 3D GAME MODE",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = GoldCoin
+                    )
+                }
+                items(GameModeType.entries) { mode ->
                     val isSelected = mode == selectedMode
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = if (isSelected) ElevatedSlate else CardSlate,
                         border = BorderStroke(
                             width = if (isSelected) 2.dp else 1.dp,
@@ -697,14 +709,14 @@ fun LobbyScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("mode_option_${mode.name}")
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 onSelectMode(mode)
                                 showModeSheet = false
                             }
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -715,15 +727,14 @@ fun LobbyScreen(
                                 ) {
                                     Text(
                                         text = mode.title,
-                                        style = MaterialTheme.typography.titleLarge,
+                                        style = MaterialTheme.typography.titleMedium,
                                         color = if (isSelected) BlazeAmber else TextPrimary
                                     )
                                     RarityBadge(mode.badge, if (mode == GameModeType.CS_RANKED) DiamondCyan else FlameOrange)
                                 }
-                                Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = "${mode.subtitle} • Map: ${mode.mapName}",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                                     color = TextSecondary
                                 )
                             }
@@ -744,7 +755,7 @@ fun LobbyScreen(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(14.dp))
+                item { Spacer(modifier = Modifier.height(10.dp)) }
             }
         }
     }
@@ -758,7 +769,7 @@ fun LobbyScreen(
                 Text("SURVIVOR PROFILE", style = MaterialTheme.typography.titleLarge, color = GoldCoin)
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = nameDraft,
                         onValueChange = { nameDraft = it },
@@ -774,49 +785,34 @@ fun LobbyScreen(
                         StatChip("KILLS", "${profile.totalKills}", BooyahCrimson)
                         StatChip("MATCHES", "${profile.totalMatches}", DiamondCyan)
                     }
-                    Text(
-                        text = "RECENT MATCHES",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = TextSecondary
-                    )
                     if (matchHistory.isEmpty()) {
                         Text(
-                            text = "No matches yet. Tap START to play BR or CS and earn Gold!",
+                            text = "No matches yet. Tap START to drop into 3D Bermuda!",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )
                     } else {
                         LazyColumn(
-                            modifier = Modifier.height(150.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.height(105.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            items(matchHistory.take(6)) { entry ->
-                                Surface(
-                                    color = CardSlate,
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
+                            items(matchHistory.take(5)) { entry ->
+                                Surface(color = CardSlate, shape = RoundedCornerShape(10.dp)) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column {
-                                            Text(
-                                                text = if (entry.placement == 1) "${entry.mode} • BOOYAH!" else "${entry.mode} • #${entry.placement}/${entry.totalTeams}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (entry.placement == 1) GoldCoin else TextPrimary
-                                            )
-                                            Text(
-                                                text = "Kills: ${entry.kills} • DMG: ${entry.damage}",
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
-                                                color = TextSecondary
-                                            )
-                                        }
                                         Text(
-                                            text = "+${entry.goldEarned}G",
-                                            style = MaterialTheme.typography.labelLarge,
+                                            text = if (entry.placement == 1) "${entry.mode} • BOOYAH!" else "${entry.mode} • #${entry.placement}/${entry.totalTeams}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (entry.placement == 1) GoldCoin else TextPrimary
+                                        )
+                                        Text(
+                                            text = "Kills: ${entry.kills} • +${entry.goldEarned}G",
+                                            style = MaterialTheme.typography.labelSmall,
                                             color = GoldCoin
                                         )
                                     }
@@ -853,8 +849,11 @@ fun LobbyScreen(
                 Text("DAILY QUESTS & REWARDS", style = MaterialTheme.typography.titleLarge, color = SquadEmerald)
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GameCatalog.missions.forEach { def ->
+                LazyColumn(
+                    modifier = Modifier.height(190.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(GameCatalog.missions) { def ->
                         val state = missions.firstOrNull { it.missionId == def.id }
                         val progress = state?.progress ?: 0
                         val claimed = state?.claimed ?: false
@@ -882,24 +881,24 @@ fun LobbyScreen(
                                         color = DiamondCyan
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
                                 LinearProgressIndicator(
                                     progress = { (progress.toFloat() / def.target.toFloat()).coerceIn(0f, 1f) },
                                     color = SquadEmerald,
                                     trackColor = NightNavy,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(6.dp)
+                                        .height(5.dp)
                                         .clip(CircleShape)
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "+${def.rewardGold} Gold  +${def.rewardDiamonds} Diamonds",
+                                        text = "+${def.rewardGold}G  +${def.rewardDiamonds}D",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = GoldCoin
                                     )
@@ -911,7 +910,7 @@ fun LobbyScreen(
                                             containerColor = SquadEmerald,
                                             contentColor = NightNavy
                                         ),
-                                        modifier = Modifier.height(30.dp)
+                                        modifier = Modifier.height(28.dp)
                                     ) {
                                         Text(
                                             text = if (claimed) "CLAIMED" else if (ready) "CLAIM" else "LOCKED",
@@ -942,7 +941,7 @@ fun LobbyScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Play BR Ranked, CS Ranked, Lone Wolf, or Training matches to earn Gold! Convert spare Gold into Diamonds for Diamond Royale & Weapon Royale.",
+                        text = "Play 3D BR Ranked, CS Ranked, Lone Wolf, or Training matches to earn Gold! Swap spare Gold into Diamonds for Diamond & Weapon Royale.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -993,30 +992,34 @@ private fun LobbySideTile(
 ) {
     Box {
         Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = if (highlight) accent.copy(alpha = 0.22f) else TacticalSlate.copy(alpha = 0.88f),
-            border = BorderStroke(1.2.dp, accent.copy(alpha = if (highlight) 0.9f else 0.55f)),
+            shape = RoundedCornerShape(12.dp),
+            color = if (highlight) accent.copy(alpha = 0.24f) else TacticalSlate.copy(alpha = 0.86f),
+            border = BorderStroke(1.dp, accent.copy(alpha = if (highlight) 0.9f else 0.45f)),
             modifier = Modifier
-                .width(62.dp)
+                .size(width = 66.dp, height = 50.dp)
                 .testTag(testTag)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onClick)
         ) {
             Column(
-                modifier = Modifier.padding(vertical = 6.dp, horizontal = 3.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 3.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
                     tint = accent,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, lineHeight = 9.5.sp),
+                    text = title.replace("\n", " "),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, lineHeight = 9.sp),
                     color = TextPrimary,
+                    textAlign = TextAlign.Center,
                     maxLines = 2
                 )
             }
@@ -1025,15 +1028,15 @@ private fun LobbySideTile(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(18.dp)
+                    .size(17.dp)
                     .clip(CircleShape)
                     .background(BooyahCrimson),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "$badgeCount",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    color = TextPrimary
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                    color = Color.White
                 )
             }
         }
@@ -1042,17 +1045,8 @@ private fun LobbySideTile(
 
 @Composable
 private fun StatChip(label: String, value: String, color: Color) {
-    Surface(
-        color = CardSlate,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.5f))
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(value, style = MaterialTheme.typography.titleLarge, color = color)
-            Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = TextSecondary)
-        }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text = value, style = MaterialTheme.typography.titleLarge, color = color)
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
     }
 }

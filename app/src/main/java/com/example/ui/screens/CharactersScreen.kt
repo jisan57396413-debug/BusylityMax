@@ -90,18 +90,18 @@ fun CharactersScreen(
             border = BorderStroke(1.5.dp, activeChar.accentColor),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .padding(horizontal = 12.dp, vertical = 4.dp)
         ) {
             Row(
-                modifier = Modifier.padding(10.dp),
+                modifier = Modifier.padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 CharacterAvatarView(
                     character = activeChar,
                     modifier = Modifier
-                        .size(72.dp, 88.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(56.dp, 64.dp)
+                        .clip(RoundedCornerShape(10.dp))
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(
@@ -266,17 +266,8 @@ private fun CharacterAvatarView(
     character: GameCharacter,
     modifier: Modifier = Modifier
 ) {
-    if (character.artworkRes != null) {
-        Image(
-            painter = painterResource(id = character.artworkRes),
-            contentDescription = character.name,
-            contentScale = ContentScale.Crop,
-            modifier = modifier
-        )
-    } else {
-        RealisticCharacterCanvas(
-            character = character,
-            modifier = modifier
-        )
-    }
+    RealisticCharacterCanvas(
+        character = character,
+        modifier = modifier
+    )
 }

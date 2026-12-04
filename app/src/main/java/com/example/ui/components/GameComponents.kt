@@ -240,37 +240,13 @@ fun BundleCharacterShowcase(
             )
         }
 
-        val displayRes = when {
-            preferBundleArt && bundle.artworkRes != null -> bundle.artworkRes
-            character.artworkRes != null -> character.artworkRes
-            bundle.artworkRes != null -> bundle.artworkRes
-            else -> null
-        }
-
-        if (displayRes != null) {
-            Image(
-                painter = painterResource(id = displayRes),
-                contentDescription = character.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .offset(y = (floatY + extraJump).dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(
-                        width = 1.5.dp,
-                        color = (if (bundle.artworkRes != null) bundle.secondaryColor else character.accentColor).copy(alpha = 0.78f),
-                        shape = RoundedCornerShape(16.dp)
-                    )
-            )
-        } else {
-            RealisticCharacterCanvas(
-                character = character,
-                bundle = if (preferBundleArt) bundle else null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .offset(y = (floatY + extraJump).dp)
-            )
-        }
+        RealisticCharacterCanvas(
+            character = character,
+            bundle = if (preferBundleArt) bundle else null,
+            modifier = Modifier
+                .fillMaxSize()
+                .offset(y = (floatY + extraJump).dp)
+        )
     }
 }
 
