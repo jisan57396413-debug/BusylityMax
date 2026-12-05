@@ -218,71 +218,104 @@ fun LobbyScreen(
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 1. LANDSCAPE TOP BAR
+            // 1. LANDSCAPE TOP BAR (Left: Profile • Center: BUSYLITY MAX X Spider-Man • Right: Currencies & Audio)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = TacticalSlate.copy(alpha = 0.88f),
+                    border = BorderStroke(1.5.dp, rankTier.color.copy(alpha = 0.75f)),
+                    modifier = Modifier
+                        .testTag("profile_button")
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { showProfileDialog = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(FlameOrange, rankTier.color))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Lv${profile.level}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = NightNavy,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = profile.nickname,
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                                color = TextPrimary,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "${rankTier.name} • ${profile.brRankPoints} RP",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                color = rankTier.color
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
                 ) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = TacticalSlate.copy(alpha = 0.88f),
-                        border = BorderStroke(1.5.dp, rankTier.color.copy(alpha = 0.75f)),
-                        modifier = Modifier
-                            .testTag("profile_button")
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { showProfileDialog = true }
+                        color = NightNavy.copy(alpha = 0.78f),
+                        border = BorderStroke(1.2.dp, BooyahCrimson.copy(alpha = 0.75f))
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(FlameOrange, rankTier.color))),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
                             ) {
                                 Text(
-                                    text = "Lv${profile.level}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                    color = NightNavy,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = profile.nickname,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
-                                    color = TextPrimary,
+                                    text = "BUSYLITY MAX ",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.sp),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = BlazeAmber,
                                     maxLines = 1
                                 )
                                 Text(
-                                    text = "${rankTier.name} • ${profile.brRankPoints} RP",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                    color = rankTier.color
+                                    text = "X ",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.sp),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = BooyahCrimson,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "Spider-Man",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 12.sp),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            Text(
+                                text = "BERMUDA • ${equippedCharacter.name} (${equippedCharacter.skillName})",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                color = DiamondCyan,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                    }
-
-                    Column {
-                        Text(
-                            text = "BUSYLITY MAX 3D",
-                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 16.sp),
-                            color = BlazeAmber
-                        )
-                        Text(
-                            text = "BERMUDA • ${equippedCharacter.name} (${equippedCharacter.skillName})",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = DiamondCyan
-                        )
                     }
                 }
 

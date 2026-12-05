@@ -208,8 +208,14 @@ fun LuckRoyaleScreen(
                         when {
                             featuredPrize.bundleId != null -> {
                                 val bundle = GameCatalog.bundleById(featuredPrize.bundleId)
+                                val royaleChar = if (bundle.id.contains("spider") || bundle.id.contains("symbiote") || profile.equippedCharacterId == "char_spiderman") {
+                                    GameCatalog.characterById("char_spiderman")
+                                } else {
+                                    GameCatalog.characterById(profile.equippedCharacterId)
+                                }
                                 BundleCharacterShowcase(
                                     bundle = bundle,
+                                    character = royaleChar,
                                     showPedestal = false,
                                     modifier = Modifier
                                         .width(120.dp)

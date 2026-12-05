@@ -253,6 +253,97 @@ object GameCatalog {
             bonusPerk = "Standard Combat Ready"
         ),
         CharacterBundle(
+            id = "bundle_spider_symbiote",
+            name = "Black Symbiote Spider",
+            tagline = "Venom-infused pitch black suit with stark white spider emblem.",
+            rarity = ItemRarity.MYTHIC,
+            primaryColor = Color(0xFF0E1016),
+            secondaryColor = Color(0xFFF4F8FF),
+            accentColor = Color(0xFFB388FF),
+            artworkRes = null,
+            shopGoldCost = 1800,
+            shopDiamondCost = 160,
+            bonusPerk = "+15% Match Gold & +10% Speed"
+        ),
+        CharacterBundle(
+            id = "bundle_iron_spider",
+            name = "Iron Spider Gold",
+            tagline = "Nano-tech crimson armor plated with metallic Stark gold.",
+            rarity = ItemRarity.MYTHIC,
+            primaryColor = Color(0xFFB71C1C),
+            secondaryColor = MythicGold,
+            accentColor = DiamondCyan,
+            artworkRes = null,
+            shopGoldCost = 2400,
+            shopDiamondCost = 240,
+            bonusPerk = "+12% Move Speed"
+        ),
+        CharacterBundle(
+            id = "bundle_ghost_spider",
+            name = "Ghost Spider Neon",
+            tagline = "Pearl-white agile suit accented with neon magenta & cyan.",
+            rarity = ItemRarity.MYTHIC,
+            primaryColor = Color(0xFFF2F5FA),
+            secondaryColor = Color(0xFFFF2E88),
+            accentColor = Color(0xFF00E5FF),
+            artworkRes = null,
+            shopGoldCost = 2000,
+            shopDiamondCost = 190,
+            bonusPerk = "+14% Reload Speed"
+        ),
+        CharacterBundle(
+            id = "bundle_spider_2099",
+            name = "Spider-2099 Cyber Blue",
+            tagline = "Futuristic midnight blue weave with laser-red spider crest.",
+            rarity = ItemRarity.EPIC,
+            primaryColor = Color(0xFF0C235A),
+            secondaryColor = Color(0xFFFF1744),
+            accentColor = Color(0xFF00E5FF),
+            artworkRes = null,
+            shopGoldCost = 1400,
+            shopDiamondCost = 120,
+            bonusPerk = "+10% Move Speed"
+        ),
+        CharacterBundle(
+            id = "bundle_spider_stealth",
+            name = "Spider-Noir Emerald",
+            tagline = "Shadow charcoal stealth gear with glowing green webbing.",
+            rarity = ItemRarity.EPIC,
+            primaryColor = Color(0xFF192026),
+            secondaryColor = Color(0xFF00E676),
+            accentColor = Color(0xFF69F0AE),
+            artworkRes = null,
+            shopGoldCost = 1200,
+            shopDiamondCost = 100,
+            bonusPerk = "+15 Max HP"
+        ),
+        CharacterBundle(
+            id = "bundle_scarlet_spider",
+            name = "Scarlet Web-Slinger",
+            tagline = "Vibrant crimson suit paired with royal cobalt street vest.",
+            rarity = ItemRarity.RARE,
+            primaryColor = Color(0xFFD50000),
+            secondaryColor = Color(0xFF1565C0),
+            accentColor = GoldCoin,
+            artworkRes = null,
+            shopGoldCost = 900,
+            shopDiamondCost = 70,
+            bonusPerk = "+10 Medkit Heal"
+        ),
+        CharacterBundle(
+            id = "bundle_antivenom_spider",
+            name = "Anti-Venom Inverse",
+            tagline = "High-contrast white bio-armor with obsidian spider fangs.",
+            rarity = ItemRarity.MYTHIC,
+            primaryColor = Color(0xFFECEFF4),
+            secondaryColor = Color(0xFF11151E),
+            accentColor = Color(0xFFFF5252),
+            artworkRes = null,
+            shopGoldCost = 2600,
+            shopDiamondCost = 260,
+            bonusPerk = "+15% Match Gold"
+        ),
+        CharacterBundle(
             id = "bundle_inferno",
             name = "Inferno Samurai",
             tagline = "Blazing cyber-samurai armor forged in volcano fire.",
@@ -347,6 +438,81 @@ object GameCatalog {
 
     val weapons: List<WeaponSkin> = listOf(
         WeaponSkin(
+            id = "wpn_scar_spider",
+            name = "SCAR - Web Slinger",
+            category = "AR",
+            rarity = ItemRarity.EPIC,
+            damage = 25,
+            fireRateMs = 132L,
+            range = 385f,
+            magSize = 32,
+            bulletColor = Color(0xFFFF1744),
+            csPrice = 1350,
+            shopGoldCost = 1100,
+            shopDiamondCost = 95
+        ),
+        WeaponSkin(
+            id = "wpn_ak47_symbiote",
+            name = "AK47 - Black Symbiote",
+            category = "AR",
+            rarity = ItemRarity.MYTHIC,
+            damage = 31,
+            fireRateMs = 150L,
+            range = 405f,
+            magSize = 32,
+            spreadRad = 0.055f,
+            bulletColor = Color(0xFFE0B0FF),
+            csPrice = 1650,
+            shopGoldCost = 2200,
+            shopDiamondCost = 190
+        ),
+        WeaponSkin(
+            id = "wpn_mp40_ironspider",
+            name = "MP40 - Iron Spider",
+            category = "SMG",
+            rarity = ItemRarity.MYTHIC,
+            damage = 18,
+            fireRateMs = 76L,
+            range = 265f,
+            magSize = 38,
+            spreadRad = 0.075f,
+            bulletColor = MythicGold,
+            csPrice = 1500,
+            shopGoldCost = 1800,
+            shopDiamondCost = 160
+        ),
+        WeaponSkin(
+            id = "wpn_m1887_venom",
+            name = "M1887 - Venom Fang",
+            category = "SHOTGUN",
+            rarity = ItemRarity.MYTHIC,
+            damage = 22,
+            fireRateMs = 460L,
+            range = 195f,
+            magSize = 6,
+            pelletCount = 4,
+            spreadRad = 0.22f,
+            bulletColor = Color(0xFF00E5FF),
+            csPrice = 1700,
+            shopGoldCost = 2500,
+            shopDiamondCost = 230
+        ),
+        WeaponSkin(
+            id = "wpn_awm_spider2099",
+            name = "AWM - Spider 2099",
+            category = "SNIPER",
+            rarity = ItemRarity.MYTHIC,
+            damage = 84,
+            fireRateMs = 680L,
+            range = 560f,
+            magSize = 6,
+            spreadRad = 0.008f,
+            bulletColor = Color(0xFF00E5FF),
+            csPrice = 2100,
+            shopGoldCost = 2900,
+            shopDiamondCost = 280
+        ),
+        WeaponSkin(
             id = "wpn_scar_titan",
             name = "SCAR - Titan",
             category = "AR",
@@ -439,33 +605,38 @@ object GameCatalog {
     )
 
     val diamondRoyalePool: List<RoyalePrize> = listOf(
-        RoyalePrize("dr_inferno", "Inferno Samurai Bundle", "Mythic Outfit Set", ItemRarity.MYTHIC, 10, bundleId = "bundle_inferno"),
-        RoyalePrize("dr_frost", "Frost Phantom Bundle", "Mythic Outfit Set", ItemRarity.MYTHIC, 10, bundleId = "bundle_frost"),
+        RoyalePrize("dr_symbiote", "Black Symbiote Spider", "Mythic Spider Suit", ItemRarity.MYTHIC, 12, bundleId = "bundle_spider_symbiote"),
+        RoyalePrize("dr_iron_spider", "Iron Spider Gold", "Mythic Nano Suit", ItemRarity.MYTHIC, 10, bundleId = "bundle_iron_spider"),
+        RoyalePrize("dr_ghost_spider", "Ghost Spider Neon", "Mythic Pearl Suit", ItemRarity.MYTHIC, 10, bundleId = "bundle_ghost_spider"),
+        RoyalePrize("dr_antivenom", "Anti-Venom Inverse", "Mythic Bio Suit", ItemRarity.MYTHIC, 8, bundleId = "bundle_antivenom_spider"),
+        RoyalePrize("dr_inferno", "Inferno Samurai Bundle", "Mythic Outfit Set", ItemRarity.MYTHIC, 8, bundleId = "bundle_inferno"),
+        RoyalePrize("dr_frost", "Frost Phantom Bundle", "Mythic Outfit Set", ItemRarity.MYTHIC, 8, bundleId = "bundle_frost"),
         RoyalePrize("dr_golden", "Golden Sovereign Bundle", "Mythic Crown Set", ItemRarity.MYTHIC, 6, bundleId = "bundle_golden"),
         RoyalePrize("dr_orion", "ORION - Crimson Core", "Mythic Character", ItemRarity.MYTHIC, 8, characterId = "char_orion"),
-        RoyalePrize("dr_kitsune", "Shadow Kitsune Bundle", "Epic Outfit Set", ItemRarity.EPIC, 14, bundleId = "bundle_shadow_kitsune"),
-        RoyalePrize("dr_striker", "Cyber Striker Bundle", "Epic Outfit Set", ItemRarity.EPIC, 14, bundleId = "bundle_cyber_striker"),
-        RoyalePrize("dr_gold_jackpot", "1,200 Gold Cache", "Bonus Match Currency", ItemRarity.RARE, 20, bonusGold = 1200),
-        RoyalePrize("dr_gold_pack", "600 Gold Pack", "Currency Reward", ItemRarity.COMMON, 18, bonusGold = 600)
+        RoyalePrize("dr_kitsune", "Shadow Kitsune Bundle", "Epic Outfit Set", ItemRarity.EPIC, 12, bundleId = "bundle_shadow_kitsune"),
+        RoyalePrize("dr_gold_jackpot", "1,200 Gold Cache", "Bonus Match Currency", ItemRarity.RARE, 18, bonusGold = 1200)
     )
 
     val goldRoyalePool: List<RoyalePrize> = listOf(
-        RoyalePrize("gr_skater", "Neon Skater Bundle", "Epic Streetwear Set", ItemRarity.EPIC, 14, bundleId = "bundle_neon_skater"),
-        RoyalePrize("gr_ranger", "Desert Ranger Bundle", "Rare Scout Set", ItemRarity.RARE, 20, bundleId = "bundle_desert_ranger"),
-        RoyalePrize("gr_luna", "LUNA - Sharpshooter", "Rare Character", ItemRarity.RARE, 12, characterId = "char_luna"),
-        RoyalePrize("gr_golden", "Golden Sovereign Bundle", "Ultra Rare Jackpot!", ItemRarity.MYTHIC, 5, bundleId = "bundle_golden"),
-        RoyalePrize("gr_mp40", "MP40 - Cobra Neon", "High-Speed SMG Skin", ItemRarity.EPIC, 12, weaponId = "wpn_mp40_cobra"),
-        RoyalePrize("gr_diamonds", "45 Diamonds", "Royale Gem Drop", ItemRarity.RARE, 15, bonusDiamonds = 45),
-        RoyalePrize("gr_gold_refund", "450 Gold Coins", "Lucky Gold Bonus", ItemRarity.COMMON, 22, bonusGold = 450)
+        RoyalePrize("gr_spider_2099", "Spider-2099 Cyber Blue", "Epic Spider Suit", ItemRarity.EPIC, 14, bundleId = "bundle_spider_2099"),
+        RoyalePrize("gr_spider_noir", "Spider-Noir Emerald", "Epic Stealth Suit", ItemRarity.EPIC, 14, bundleId = "bundle_spider_stealth"),
+        RoyalePrize("gr_scarlet", "Scarlet Web-Slinger", "Rare Spider Suit", ItemRarity.RARE, 18, bundleId = "bundle_scarlet_spider"),
+        RoyalePrize("gr_skater", "Neon Skater Bundle", "Epic Streetwear Set", ItemRarity.EPIC, 12, bundleId = "bundle_neon_skater"),
+        RoyalePrize("gr_ranger", "Desert Ranger Bundle", "Rare Scout Set", ItemRarity.RARE, 12, bundleId = "bundle_desert_ranger"),
+        RoyalePrize("gr_luna", "LUNA - Sharpshooter", "Rare Character", ItemRarity.RARE, 10, characterId = "char_luna"),
+        RoyalePrize("gr_diamonds", "45 Diamonds", "Royale Gem Drop", ItemRarity.RARE, 10, bonusDiamonds = 45),
+        RoyalePrize("gr_gold_refund", "450 Gold Coins", "Lucky Gold Bonus", ItemRarity.COMMON, 10, bonusGold = 450)
     )
 
     val weaponRoyalePool: List<RoyalePrize> = listOf(
-        RoyalePrize("wr_m1887", "M1887 - Tropical Blaze", "Mythic Double-Barrel", ItemRarity.MYTHIC, 12, weaponId = "wpn_m1887_blaze"),
-        RoyalePrize("wr_awm", "AWM - Cyber Fang", "Mythic Sniper Rifle", ItemRarity.MYTHIC, 10, weaponId = "wpn_awm_sniper"),
-        RoyalePrize("wr_groza", "Groza - Royal Gold", "Mythic Assault Rifle", ItemRarity.MYTHIC, 10, weaponId = "wpn_groza_royal"),
-        RoyalePrize("wr_ak47", "AK47 - Blue Dragon", "Epic Assault Rifle", ItemRarity.EPIC, 18, weaponId = "wpn_ak47_dragon"),
-        RoyalePrize("wr_mp40", "MP40 - Cobra Neon", "Epic Rapid SMG", ItemRarity.EPIC, 20, weaponId = "wpn_mp40_cobra"),
-        RoyalePrize("wr_gold", "800 Gold Crate", "Armory Upgrade Gold", ItemRarity.RARE, 30, bonusGold = 800)
+        RoyalePrize("wr_ak_symbiote", "AK47 - Black Symbiote", "Mythic Symbiote Rifle", ItemRarity.MYTHIC, 14, weaponId = "wpn_ak47_symbiote"),
+        RoyalePrize("wr_mp40_iron", "MP40 - Iron Spider", "Mythic Nano SMG", ItemRarity.MYTHIC, 14, weaponId = "wpn_mp40_ironspider"),
+        RoyalePrize("wr_m1887_venom", "M1887 - Venom Fang", "Mythic Bio Shotgun", ItemRarity.MYTHIC, 12, weaponId = "wpn_m1887_venom"),
+        RoyalePrize("wr_awm_2099", "AWM - Spider 2099", "Mythic Cyber Sniper", ItemRarity.MYTHIC, 12, weaponId = "wpn_awm_spider2099"),
+        RoyalePrize("wr_scar_spider", "SCAR - Web Slinger", "Epic Web Assault Rifle", ItemRarity.EPIC, 16, weaponId = "wpn_scar_spider"),
+        RoyalePrize("wr_m1887", "M1887 - Tropical Blaze", "Mythic Double-Barrel", ItemRarity.MYTHIC, 8, weaponId = "wpn_m1887_blaze"),
+        RoyalePrize("wr_awm", "AWM - Cyber Fang", "Mythic Sniper Rifle", ItemRarity.MYTHIC, 8, weaponId = "wpn_awm_sniper"),
+        RoyalePrize("wr_gold", "800 Gold Crate", "Armory Upgrade Gold", ItemRarity.RARE, 16, bonusGold = 800)
     )
 
     val missions: List<MissionDef> = listOf(

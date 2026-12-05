@@ -33,7 +33,9 @@ class GameRepository(private val dao: GameDao) {
         dao.insertUnlockedItem(UnlockedItemEntity("char_rika", "CHARACTER"))
         dao.insertUnlockedItem(UnlockedItemEntity("char_kenji", "CHARACTER"))
         dao.insertUnlockedItem(UnlockedItemEntity("bundle_rookie", "BUNDLE"))
+        dao.insertUnlockedItem(UnlockedItemEntity("bundle_spider_symbiote", "BUNDLE"))
         dao.insertUnlockedItem(UnlockedItemEntity("wpn_scar_titan", "WEAPON"))
+        dao.insertUnlockedItem(UnlockedItemEntity("wpn_scar_spider", "WEAPON"))
         val existingMissions = dao.getMissionsOnce().associateBy { it.missionId }
         GameCatalog.missions.forEach { def ->
             if (!existingMissions.containsKey(def.id)) {
@@ -270,7 +272,7 @@ class GameRepository(private val dao: GameDao) {
         val current = dao.getProfileOnce() ?: PlayerProfileEntity()
         val bundle = GameCatalog.bundleById(current.equippedBundleId)
         val goldMultiplier = when (bundle.id) {
-            "bundle_golden" -> 1.15f
+            "bundle_golden", "bundle_spider_symbiote", "bundle_antivenom_spider" -> 1.15f
             "bundle_inferno" -> 1.10f
             else -> 1.0f
         }

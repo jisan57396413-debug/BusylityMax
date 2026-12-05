@@ -272,7 +272,7 @@ fun RealisticCharacterCanvas(
         val cx = w / 2f
 
         if (character.hairStyle == CharacterHairStyle.SPIDER_MASK) {
-            drawSpiderMan2D(w, h, cx, highlightCol)
+            drawSpiderMan2D(w, h, cx, highlightCol, bundle)
             return@Canvas
         }
 
@@ -691,13 +691,53 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSpiderMan2D(
     w: Float,
     h: Float,
     cx: Float,
-    highlightCol: Color
+    highlightCol: Color,
+    bundle: CharacterBundle? = null
 ) {
-    val spiderRed = Color(0xFFD61A28)
-    val spiderDarkRed = Color(0xFF9C101B)
-    val spiderBlue = Color(0xFF103E92)
-    val webBlack = Color(0xFF0E121B)
-    val eyeWhite = Color(0xFFF8FBFF)
+    val palette = when (bundle?.id) {
+        "bundle_spider_symbiote" -> SpiderSuitPalette2D(
+            Color(0xFF141821), Color(0xFF0A0C12), Color(0xFF10131C),
+            Color(0xFFF6F8FF), Color(0xFFF8FBFF), Color(0xFF080A0F)
+        )
+        "bundle_iron_spider" -> SpiderSuitPalette2D(
+            Color(0xFFC61A29), Color(0xFF8B0E18), Color(0xFF9C1220),
+            Color(0xFFFFD54F), Color(0xFF00E5FF), Color(0xFFFFC107)
+        )
+        "bundle_ghost_spider" -> SpiderSuitPalette2D(
+            Color(0xFFF2F5FA), Color(0xFFD5DCE8), Color(0xFF1A202E),
+            Color(0xFFFF2E88), Color(0xFF00E5FF), Color(0xFFFF2E88)
+        )
+        "bundle_spider_2099" -> SpiderSuitPalette2D(
+            Color(0xFFFF1744), Color(0xFFB71C1C), Color(0xFF0E2968),
+            Color(0xFFFF1744), Color(0xFFFF5252), Color(0xFF081229)
+        )
+        "bundle_spider_stealth" -> SpiderSuitPalette2D(
+            Color(0xFF1D262D), Color(0xFF12181E), Color(0xFF151C22),
+            Color(0xFF00E676), Color(0xFF69F0AE), Color(0xFF0A1014)
+        )
+        "bundle_scarlet_spider" -> SpiderSuitPalette2D(
+            Color(0xFFD91A2A), Color(0xFF960E1B), Color(0xFF1662C4),
+            Color(0xFF0D111A), Color(0xFFF8FBFF), Color(0xFF0B0E15)
+        )
+        "bundle_antivenom_spider" -> SpiderSuitPalette2D(
+            Color(0xFFF0F4FA), Color(0xFFCFD8E6), Color(0xFFE2E8F2),
+            Color(0xFF11151E), Color(0xFFFF3B30), Color(0xFF11151E)
+        )
+        null, "bundle_rookie" -> SpiderSuitPalette2D(
+            Color(0xFFD61A28), Color(0xFF9C101B), Color(0xFF103E92),
+            Color(0xFF0E121B), Color(0xFFF8FBFF), Color(0xFF0E121B)
+        )
+        else -> {
+            val darkPrim = Color(
+                red = (bundle.primaryColor.red * 0.72f).coerceIn(0f, 1f),
+                green = (bundle.primaryColor.green * 0.72f).coerceIn(0f, 1f),
+                blue = (bundle.primaryColor.blue * 0.72f).coerceIn(0f, 1f)
+            )
+            SpiderSuitPalette2D(bundle.secondaryColor, darkPrim, bundle.primaryColor, bundle.accentColor, Color(0xFFF8FBFF), Color(0xFF0E121B))
+        }
+    }
+    val (spiderRed, spiderDarkRed, spiderBlue, emblemCol, eyeWhite, eyeFrameCol) = palette
+    val webBlack = emblemCol
 
     // Ground contact shadow
     drawOval(
@@ -892,7 +932,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSpiderMan2D(
         style = Stroke(width = 1.6f)
     )
 
-    // Iconic Angular Thick-Black-Rimmed White Spider-Man Eyes!
+    // Iconic Angular Thick-Rimmed Spider-Man Eyes!
     val eyeY = headTop + headH * 0.47f
     listOf(-1f, 1f).forEach { dir ->
         val outerEye = Path().apply {
@@ -901,7 +941,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSpiderMan2D(
             quadraticTo(cx + dir * headW * 0.44f, eyeY + headH * 0.06f, cx + dir * headW * 0.20f, eyeY + headH * 0.10f)
             close()
         }
-        drawPath(outerEye, color = webBlack)
+        drawPath(outerEye, color = eyeFrameCol)
 
         val innerEye = Path().apply {
             moveTo(cx + dir * headW * 0.13f, eyeY + headH * 0.03f)
@@ -1141,6 +1181,33 @@ fun CartoonWeaponPreview(
                     drawRoundRect(skinGlow, Offset(w * 0.86f, cy - h * 0.07f), Size(w * 0.065f, h * 0.092f), CornerRadius(3f, 3f))
                 }
             }
+            val isSpiderGun = weapon.id.contains("spider") || weapon.id.contains("symbiote") || weapon.id.contains("venom")
+            if (isSpiderGun) {
+                val webCol = if (weapon.id.contains("symbiote")) Color(0xFFF6F8FF) else skinGlow
+                val webOrigin = Offset(w * 0.42f, cy - h * 0.01f)
+                listOf(-35f, -12f, 14f, 38f, 165f, -155f).forEach { angDeg ->
+                    val rad = Math.toRadians(angDeg.toDouble())
+                    drawLine(
+                        color = webCol.copy(alpha = 0.78f),
+                        start = webOrigin,
+                        end = Offset(
+                            webOrigin.x + kotlin.math.cos(rad).toFloat() * w * 0.14f,
+                            webOrigin.y + kotlin.math.sin(rad).toFloat() * h * 0.14f
+                        ),
+                        strokeWidth = 1.6f
+                    )
+                }
+                drawCircle(
+                    color = Color(0xFFF8FBFF).copy(alpha = 0.88f),
+                    radius = h * 0.048f,
+                    center = webOrigin
+                )
+                drawCircle(
+                    color = darkMetal,
+                    radius = h * 0.028f,
+                    center = webOrigin
+                )
+            }
         }
     }
 }
@@ -1174,3 +1241,12 @@ fun formatNumber(value: Int): String {
         "%,d".format(value)
     }
 }
+
+private data class SpiderSuitPalette2D(
+    val primary: Color,
+    val darkPrimary: Color,
+    val secondary: Color,
+    val emblem: Color,
+    val eyeWhite: Color,
+    val eyeFrame: Color
+)

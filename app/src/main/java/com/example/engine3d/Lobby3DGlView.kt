@@ -16,19 +16,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.R
 import com.example.data.CharacterBundle
-import com.example.data.CharacterHairStyle
 import com.example.data.GameCharacter
 import com.example.data.WeaponSkin
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
@@ -42,8 +42,9 @@ fun Lobby3DStage(
     var rotationDeg by remember { mutableFloatStateOf(22f) }
     var glViewRef by remember { mutableStateOf<GLSurfaceView?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val appContext = LocalContext.current.applicationContext
 
-    val renderer = remember { Lobby3DRenderer() }
+    val renderer = remember { Lobby3DRenderer(appContext) }
 
     LaunchedEffect(character, bundle, weapon) {
         renderer.updateLoadout(character, bundle, weapon)
@@ -103,11 +104,15 @@ fun Lobby3DStage(
     )
 }
 
-private class Lobby3DRenderer : GLSurfaceView.Renderer {
+private class Lobby3DRenderer(
+    private val appContext: Context
+) : GLSurfaceView.Renderer {
     private val gl = GlLitRendererHelper()
     private val projMatrix = FloatArray(16)
     private val viewMatrix = FloatArray(16)
     private val vpMatrix = FloatArray(16)
+    private var viewWidth = 1280
+    private var viewHeight = 720
 
     @Volatile
     var userYawDeg: Float = 22f
@@ -143,6 +148,7 @@ private class Lobby3DRenderer : GLSurfaceView.Renderer {
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         gl.initGl()
+        gl.loadBackgroundTexture(appContext, R.drawable.bg_lobby_spiderman)
         gl.setEnvironment(
             lx = 0.45f,
             ly = 0.72f,
@@ -155,8 +161,10 @@ private class Lobby3DRenderer : GLSurfaceView.Renderer {
     }
 
     override fun onSurfaceChanged(unused: GL10?, width: Int, height: Int) {
-        GLES20.glViewport(0, 0, width, height)
-        val ratio = width.toFloat() / height.coerceAtLeast(1)
+        viewWidth = width.coerceAtLeast(1)
+        viewHeight = height.coerceAtLeast(1)
+        GLES20.glViewport(0, 0, viewWidth, viewHeight)
+        val ratio = viewWidth.toFloat() / viewHeight
         Matrix.perspectiveM(projMatrix, 0, 40f, ratio, 0.5f, 180f)
     }
 
@@ -170,9 +178,10 @@ private class Lobby3DRenderer : GLSurfaceView.Renderer {
             emoteTimer = (emoteTimer - dt).coerceAtLeast(0f)
         }
 
-        // Clean minimalist studio backdrop (only the 3D character)
+        // Render attached Spider-Man cityscape lobby image behind the 3D character
         GLES20.glClearColor(0.062f, 0.094f, 0.162f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        gl.drawBackgroundQuad(viewWidth, viewHeight)
 
         val camX = 0f
         val camY = 1.32f
@@ -188,7 +197,7 @@ private class Lobby3DRenderer : GLSurfaceView.Renderer {
 
         // Subtle soft shadow + rim disc directly under the character's boots
         gl.drawCylinder(vpMatrix, 0f, 0.006f, 0f, 0.62f, 0.012f, color = Color(0xFF03060C), alpha = 0.72f, specStrength = 0.08f, rimStrength = 0.10f)
-        gl.drawCylinder(vpMatrix, 0f, 0.002f, 0f, 0.67f, 0.004f, color = char.accentColor, alpha = 0.26f, specStrength = 0.40f, rimStrength = 0.55f)
+        gl.drawCylinder(vpMatrix, 0f, 0.002f, 0f, 0.67f, 0.004f, color = bundle.secondaryColor, alpha = 0.30f, specStrength = 0.40f, rimStrength = 0.55f)
 
         // 3D Articulated Character Only
         val emoteProgress = if (emoteTimer > 0f) (1.25f - emoteTimer) / 1.25f else 0f
@@ -218,7 +227,8 @@ private class Lobby3DRenderer : GLSurfaceView.Renderer {
             weaponCategory = weapon.category,
             hairStyle = char.hairStyle,
             hasGlasses = char.hasGlasses,
-            hasMask = char.hasMask
+            hasMask = char.hasMask,
+            bundleId = bundle.id
         )
     }
 }

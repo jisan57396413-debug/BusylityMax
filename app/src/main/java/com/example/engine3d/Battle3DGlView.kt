@@ -516,7 +516,8 @@ private class Battle3DRenderer(
                 weaponCategory = c.weapon.category,
                 hairStyle = c.hairStyle,
                 hasGlasses = c.hasGlasses,
-                hasMask = c.hasMask
+                hasMask = c.hasMask,
+                bundleId = c.bundleId
             )
 
             // Billboarded 3D HP bar above landed enemies & allies

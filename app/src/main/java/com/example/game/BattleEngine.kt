@@ -78,6 +78,7 @@ data class Combatant(
     var fireCooldown: Float = 0f,
     val bodyColor: Color,
     val accentColor: Color,
+    val bundleId: String = "bundle_rookie",
     val skinTone: Color = Color(0xFFE0B08B),
     val hairColor: Color = Color(0xFF1F2430),
     val hairStyle: CharacterHairStyle = CharacterHairStyle.SLICK,
@@ -240,7 +241,7 @@ class BattleEngine(
 
     private val maxPlayerHp = when {
         character.id == "char_valkyrie" -> 120f
-        bundle.id == "bundle_shadow_kitsune" -> 115f
+        bundle.id == "bundle_shadow_kitsune" || bundle.id == "bundle_spider_stealth" -> 115f
         else -> 100f
     }
     private val startArmor = when (character.id) {
@@ -249,15 +250,24 @@ class BattleEngine(
         else -> 25f
     }
     private val moveSpeedBonus =
-        (if (bundle.id == "bundle_frost") 1.08f else 1.0f) *
+        (when (bundle.id) {
+            "bundle_iron_spider" -> 1.12f
+            "bundle_spider_symbiote", "bundle_spider_2099" -> 1.10f
+            "bundle_frost" -> 1.08f
+            else -> 1.0f
+        }) *
             (if (character.id == "char_rika") 1.18f else if (character.id == "char_spiderman") 1.15f else 1.0f)
     private val fireRateBonus =
         (if (bundle.id == "bundle_cyber_striker") 0.92f else 1.0f) *
             (if (character.id == "char_sora") 0.85f else 1.0f)
-    private val reloadBonus = if (bundle.id == "bundle_neon_skater") 0.85f else 1.0f
+    private val reloadBonus = when (bundle.id) {
+        "bundle_ghost_spider" -> 0.86f
+        "bundle_neon_skater" -> 0.85f
+        else -> 1.0f
+    }
     private val medkitHeal = when {
         character.id == "char_dimitri" -> 60f
-        bundle.id == "bundle_desert_ranger" -> 52f
+        bundle.id == "bundle_desert_ranger" || bundle.id == "bundle_scarlet_spider" -> 52f
         else -> 42f
     }
     private val rangeMult = if (character.id == "char_luna") 1.20f else 1.0f
@@ -398,8 +408,9 @@ class BattleEngine(
                         armor = startArmor,
                         weapon = starterWeapon,
                         ammoInMag = 0,
-                        bodyColor = bundle.secondaryColor,
+                        bodyColor = bundle.primaryColor,
                         accentColor = character.accentColor,
+                        bundleId = bundle.id,
                         skinTone = character.skinTone,
                         hairColor = character.hairColor,
                         hairStyle = character.hairStyle,
@@ -500,8 +511,9 @@ class BattleEngine(
                         armor = startArmor,
                         weapon = starterWeapon,
                         ammoInMag = starterWeapon.magSize,
-                        bodyColor = bundle.secondaryColor,
+                        bodyColor = bundle.primaryColor,
                         accentColor = character.accentColor,
+                        bundleId = bundle.id,
                         skinTone = character.skinTone,
                         hairColor = character.hairColor,
                         hairStyle = character.hairStyle,
@@ -576,8 +588,9 @@ class BattleEngine(
                         armor = startArmor + 15f,
                         weapon = starterWeapon,
                         ammoInMag = starterWeapon.magSize,
-                        bodyColor = bundle.secondaryColor,
+                        bodyColor = bundle.primaryColor,
                         accentColor = character.accentColor,
+                        bundleId = bundle.id,
                         skinTone = character.skinTone,
                         hairColor = character.hairColor,
                         hairStyle = character.hairStyle,
@@ -624,8 +637,9 @@ class BattleEngine(
                         armor = 100f,
                         weapon = starterWeapon,
                         ammoInMag = starterWeapon.magSize,
-                        bodyColor = bundle.secondaryColor,
+                        bodyColor = bundle.primaryColor,
                         accentColor = character.accentColor,
+                        bundleId = bundle.id,
                         skinTone = character.skinTone,
                         hairColor = character.hairColor,
                         hairStyle = character.hairStyle,

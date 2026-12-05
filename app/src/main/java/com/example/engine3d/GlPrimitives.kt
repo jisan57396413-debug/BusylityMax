@@ -1,7 +1,11 @@
 package com.example.engine3d
 
+import android.content.Context
+import android.graphics.BitmapFactory
 import android.opengl.GLES20
+import android.opengl.GLUtils
 import android.opengl.Matrix
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -34,6 +38,16 @@ class GlLitRendererHelper {
     private var uRimStrengthHandle = 0
     private var aPosHandle = 0
     private var aNormalHandle = 0
+
+    // Fullscreen Textured Background Quad (for Lobby photo backdrop)
+    private var bgProgram = 0
+    private var bgPosHandle = 0
+    private var bgTexCoordHandle = 0
+    private var bgTextureUniformHandle = 0
+    private var bgTextureId = 0
+    private var bgAspectRatio = 16f / 9f
+    private var bgQuadBuffer: FloatBuffer? = null
+    private var lastBgCropRatio = -1f
 
     private lateinit var cubeBuffer: FloatBuffer
     private lateinit var cylinderBuffer: FloatBuffer
@@ -151,6 +165,36 @@ class GlLitRendererHelper {
         uRimStrengthHandle = GLES20.glGetUniformLocation(program, "uRimStrength")
         aPosHandle = GLES20.glGetAttribLocation(program, "aPosition")
         aNormalHandle = GLES20.glGetAttribLocation(program, "aNormal")
+
+        val bgVs = """
+            attribute vec2 aPosition;
+            attribute vec2 aTexCoord;
+            varying vec2 vTexCoord;
+            void main() {
+                vTexCoord = aTexCoord;
+                gl_Position = vec4(aPosition, 0.0, 1.0);
+            }
+        """.trimIndent()
+        val bgFs = """
+            precision mediump float;
+            uniform sampler2D uTexture;
+            varying vec2 vTexCoord;
+            void main() {
+                vec4 tex = texture2D(uTexture, vTexCoord);
+                float edgeDarken = mix(0.84, 0.96, clamp(vTexCoord.y, 0.0, 1.0));
+                gl_FragColor = vec4(tex.rgb * edgeDarken, 1.0);
+            }
+        """.trimIndent()
+        val bgVShader = compileShader(GLES20.GL_VERTEX_SHADER, bgVs)
+        val bgFShader = compileShader(GLES20.GL_FRAGMENT_SHADER, bgFs)
+        bgProgram = GLES20.glCreateProgram().also {
+            GLES20.glAttachShader(it, bgVShader)
+            GLES20.glAttachShader(it, bgFShader)
+            GLES20.glLinkProgram(it)
+        }
+        bgPosHandle = GLES20.glGetAttribLocation(bgProgram, "aPosition")
+        bgTexCoordHandle = GLES20.glGetAttribLocation(bgProgram, "aTexCoord")
+        bgTextureUniformHandle = GLES20.glGetUniformLocation(bgProgram, "uTexture")
 
         cubeBuffer = buildUnitCube()
         buildFrustumCylinder(16, 1f, 1f).let {
@@ -286,6 +330,87 @@ class GlLitRendererHelper {
         fogG = fG
         fogB = fB
         fogDensity = fDensity
+    }
+
+    fun loadBackgroundTexture(context: Context, @DrawableRes resId: Int) {
+        val options = BitmapFactory.Options().apply { inScaled = false }
+        val bitmap = BitmapFactory.decodeResource(context.resources, resId, options) ?: return
+        bgAspectRatio = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
+
+        val texIds = IntArray(1)
+        GLES20.glGenTextures(1, texIds, 0)
+        bgTextureId = texIds[0]
+        if (bgTextureId != 0) {
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, bgTextureId)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+        }
+        bitmap.recycle()
+        lastBgCropRatio = -1f
+    }
+
+    fun drawBackgroundQuad(viewWidth: Int, viewHeight: Int) {
+        if (bgTextureId == 0 || bgProgram == 0 || viewWidth <= 0 || viewHeight <= 0) return
+
+        val viewAspect = viewWidth.toFloat() / viewHeight.coerceAtLeast(1)
+        if (bgQuadBuffer == null || kotlin.math.abs(viewAspect - lastBgCropRatio) > 0.002f) {
+            lastBgCropRatio = viewAspect
+            var u0 = 0f
+            var u1 = 1f
+            var v0 = 0f
+            var v1 = 1f
+            if (viewAspect > bgAspectRatio) {
+                val scale = bgAspectRatio / viewAspect
+                val pad = (1f - scale) * 0.5f
+                v0 = pad
+                v1 = 1f - pad
+            } else {
+                val scale = viewAspect / bgAspectRatio
+                val pad = (1f - scale) * 0.5f
+                u0 = pad
+                u1 = 1f - pad
+            }
+            // Note: Android Bitmap top is v = 0, bottom is v = 1
+            val verts = floatArrayOf(
+                -1f, -1f, u0, v1,
+                1f, -1f, u1, v1,
+                1f, 1f, u1, v0,
+                -1f, -1f, u0, v1,
+                1f, 1f, u1, v0,
+                -1f, 1f, u0, v0
+            )
+            bgQuadBuffer = toFloatBuffer(verts)
+        }
+
+        val buf = bgQuadBuffer ?: return
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glDepthMask(false)
+
+        GLES20.glUseProgram(bgProgram)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, bgTextureId)
+        GLES20.glUniform1i(bgTextureUniformHandle, 0)
+
+        val stride = 4 * 4
+        buf.position(0)
+        GLES20.glEnableVertexAttribArray(bgPosHandle)
+        GLES20.glVertexAttribPointer(bgPosHandle, 2, GLES20.GL_FLOAT, false, stride, buf)
+
+        buf.position(2)
+        GLES20.glEnableVertexAttribArray(bgTexCoordHandle)
+        GLES20.glVertexAttribPointer(bgTexCoordHandle, 2, GLES20.GL_FLOAT, false, stride, buf)
+
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6)
+        GLES20.glDisableVertexAttribArray(bgPosHandle)
+        GLES20.glDisableVertexAttribArray(bgTexCoordHandle)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+
+        GLES20.glDepthMask(true)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
     }
 
     fun beginFrame(camX: Float, camY: Float, camZ: Float) {

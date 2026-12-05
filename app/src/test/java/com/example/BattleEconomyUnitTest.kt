@@ -60,12 +60,20 @@ class BattleEconomyUnitTest {
     fun catalogHasCharactersAndLuckRoyalePools() {
         assertEquals(13, GameCatalog.characters.size)
         assertTrue(GameCatalog.characters.any { it.id == "char_spiderman" })
+        assertTrue(GameCatalog.bundles.any { it.id == "bundle_spider_symbiote" })
+        assertTrue(GameCatalog.bundles.any { it.id == "bundle_iron_spider" })
+        assertTrue(GameCatalog.bundles.any { it.id == "bundle_ghost_spider" })
+        assertTrue(GameCatalog.weapons.any { it.id == "wpn_scar_spider" })
+        assertTrue(GameCatalog.weapons.any { it.id == "wpn_ak47_symbiote" })
         val diamondBundles = GameCatalog.poolForTab(RoyaleTab.DIAMOND_ROYALE).mapNotNull { it.bundleId }
         val goldBundles = GameCatalog.poolForTab(RoyaleTab.GOLD_ROYALE).mapNotNull { it.bundleId }
         val weaponSkins = GameCatalog.poolForTab(RoyaleTab.WEAPON_ROYALE).mapNotNull { it.weaponId }
+        assertTrue(diamondBundles.contains("bundle_spider_symbiote"))
         assertTrue(diamondBundles.contains("bundle_inferno"))
         assertTrue(diamondBundles.contains("bundle_frost"))
         assertTrue(goldBundles.contains("bundle_neon_skater"))
+        assertTrue(goldBundles.contains("bundle_spider_2099"))
         assertTrue(weaponSkins.contains("wpn_m1887_blaze"))
+        assertTrue(weaponSkins.contains("wpn_ak47_symbiote"))
     }
 }

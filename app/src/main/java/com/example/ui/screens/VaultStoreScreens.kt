@@ -123,8 +123,14 @@ fun VaultScreen(
                             )
                         }
 
+                        val previewChar = if (bundle.id.contains("spider") || bundle.id.contains("symbiote") || profile.equippedCharacterId == "char_spiderman") {
+                            GameCatalog.characterById("char_spiderman")
+                        } else {
+                            GameCatalog.characterById(profile.equippedCharacterId)
+                        }
                         BundleCharacterShowcase(
                             bundle = bundle,
+                            character = previewChar,
                             showPedestal = false,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -232,8 +238,14 @@ fun StoreScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             RarityBadge(bundle.rarity.label, bundle.rarity.color)
+                            val storePreviewChar = if (bundle.id.contains("spider") || bundle.id.contains("symbiote") || profile.equippedCharacterId == "char_spiderman") {
+                                GameCatalog.characterById("char_spiderman")
+                            } else {
+                                GameCatalog.characterById(profile.equippedCharacterId)
+                            }
                             BundleCharacterShowcase(
                                 bundle = bundle,
+                                character = storePreviewChar,
                                 showPedestal = false,
                                 modifier = Modifier
                                     .fillMaxWidth()
