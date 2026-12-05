@@ -7,9 +7,19 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.sqrt
+
+data class LoftRing(
+    val y: Float,
+    val rx: Float,
+    val rz: Float,
+    val offsetZ: Float = 0f,
+    val chestBulge: Float = 0f
+)
 
 class GlLitRendererHelper {
     private var program = 0
@@ -20,6 +30,8 @@ class GlLitRendererHelper {
     private var uFogColorHandle = 0
     private var uFogDensityHandle = 0
     private var uCamPosHandle = 0
+    private var uSpecStrengthHandle = 0
+    private var uRimStrengthHandle = 0
     private var aPosHandle = 0
     private var aNormalHandle = 0
 
@@ -29,11 +41,26 @@ class GlLitRendererHelper {
     private lateinit var limbBuffer: FloatBuffer
     private lateinit var sphereBuffer: FloatBuffer
     private lateinit var coneBuffer: FloatBuffer
+
+    // Sculpted Free Fire Hero Anatomical Meshes
+    private lateinit var heroTorsoBuffer: FloatBuffer
+    private lateinit var heroHeadBuffer: FloatBuffer
+    private lateinit var heroThighBuffer: FloatBuffer
+    private lateinit var heroCalfBuffer: FloatBuffer
+    private lateinit var heroArmBuffer: FloatBuffer
+    private lateinit var heroBootBuffer: FloatBuffer
+
     private var cylinderVertCount = 0
     private var taperedTorsoVertCount = 0
     private var limbVertCount = 0
     private var sphereVertCount = 0
     private var coneVertCount = 0
+    private var heroTorsoVertCount = 0
+    private var heroHeadVertCount = 0
+    private var heroThighVertCount = 0
+    private var heroCalfVertCount = 0
+    private var heroArmVertCount = 0
+    private var heroBootVertCount = 0
 
     private val modelMatrix = FloatArray(16)
     private val mvpMatrix = FloatArray(16)
@@ -54,9 +81,11 @@ class GlLitRendererHelper {
             attribute vec3 aPosition;
             attribute vec3 aNormal;
             varying vec3 vNormalWorld;
+            varying vec3 vWorldPos;
             varying float vDist;
             void main() {
                 vec4 worldPos = uModelMatrix * vec4(aPosition, 1.0);
+                vWorldPos = worldPos.xyz;
                 vNormalWorld = mat3(uModelMatrix) * aNormal;
                 vDist = length(worldPos.xyz - uCamPos);
                 gl_Position = uMVPMatrix * vec4(aPosition, 1.0);
@@ -67,17 +96,36 @@ class GlLitRendererHelper {
             precision mediump float;
             uniform vec4 uColor;
             uniform vec3 uLightDir;
+            uniform vec3 uCamPos;
             uniform vec3 uFogColor;
             uniform float uFogDensity;
+            uniform float uSpecStrength;
+            uniform float uRimStrength;
             varying vec3 vNormalWorld;
+            varying vec3 vWorldPos;
             varying float vDist;
             void main() {
                 vec3 n = normalize(vNormalWorld);
-                float ndl = max(dot(n, normalize(uLightDir)), 0.0);
-                float rim = pow(1.0 - abs(n.z), 2.0) * 0.12;
-                float hemi = clamp(n.y * 0.20 + 0.80, 0.55, 1.15);
-                float shade = (0.40 + 0.60 * ndl) * hemi + rim;
-                vec3 lit = uColor.rgb * shade;
+                vec3 l = normalize(uLightDir);
+                vec3 v = normalize(uCamPos - vWorldPos);
+
+                // 3-Point Studio Lighting: Key Light + Warm/Cool Fill + Back Rim
+                float ndl = max(dot(n, l), 0.0);
+                vec3 fillDir = normalize(vec3(-l.x * 0.85, 0.35, -l.z * 0.6 + 0.5));
+                float fill = max(dot(n, fillDir), 0.0) * 0.34;
+                float hemi = clamp(n.y * 0.22 + 0.78, 0.56, 1.14);
+
+                // Blinn-Phong Specular Highlight
+                vec3 h = normalize(l + v);
+                float spec = pow(max(dot(n, h), 0.0), 28.0) * uSpecStrength;
+
+                // Free Fire Max Hero Fresnel Edge Rim
+                float fresnel = pow(1.0 - max(dot(n, v), 0.0), 2.4);
+                vec3 rimCol = vec3(0.45, 0.78, 1.0) * fresnel * uRimStrength;
+
+                float diffuse = (0.38 + 0.62 * ndl + fill) * hemi;
+                vec3 lit = uColor.rgb * diffuse + vec3(spec) + rimCol;
+
                 float fogFactor = 1.0 - clamp(exp(-pow(vDist * uFogDensity, 1.6)), 0.0, 1.0);
                 vec3 finalRgb = mix(lit, uFogColor, fogFactor);
                 gl_FragColor = vec4(finalRgb, uColor.a);
@@ -99,6 +147,8 @@ class GlLitRendererHelper {
         uFogColorHandle = GLES20.glGetUniformLocation(program, "uFogColor")
         uFogDensityHandle = GLES20.glGetUniformLocation(program, "uFogDensity")
         uCamPosHandle = GLES20.glGetUniformLocation(program, "uCamPos")
+        uSpecStrengthHandle = GLES20.glGetUniformLocation(program, "uSpecStrength")
+        uRimStrengthHandle = GLES20.glGetUniformLocation(program, "uRimStrength")
         aPosHandle = GLES20.glGetAttribLocation(program, "aPosition")
         aNormalHandle = GLES20.glGetAttribLocation(program, "aNormal")
 
@@ -107,12 +157,10 @@ class GlLitRendererHelper {
             cylinderBuffer = it.first
             cylinderVertCount = it.second
         }
-        // Athletic V-shape torso (wide shoulders at top=1.0, slim waist at bottom=0.68)
         buildFrustumCylinder(18, 1.0f, 0.68f).let {
             taperedTorsoBuffer = it.first
             taperedTorsoVertCount = it.second
         }
-        // Tapered arm/leg limb (top=1.0, ankle/wrist=0.72)
         buildFrustumCylinder(14, 1.0f, 0.72f).let {
             limbBuffer = it.first
             limbVertCount = it.second
@@ -124,6 +172,101 @@ class GlLitRendererHelper {
         buildUnitCone(16).let {
             coneBuffer = it.first
             coneVertCount = it.second
+        }
+
+        // Sculpted athletic V-tapered torso (normalized y = -0.5..0.5)
+        buildLoftedMesh(
+            rings = listOf(
+                LoftRing(-0.50f, 0.74f, 0.66f, offsetZ = 0.00f),
+                LoftRing(-0.34f, 0.66f, 0.62f, offsetZ = 0.02f),
+                LoftRing(-0.12f, 0.72f, 0.70f, offsetZ = 0.05f),
+                LoftRing(0.14f, 0.92f, 0.84f, offsetZ = 0.08f, chestBulge = 0.16f),
+                LoftRing(0.32f, 1.04f, 0.86f, offsetZ = 0.06f, chestBulge = 0.18f),
+                LoftRing(0.44f, 0.94f, 0.72f, offsetZ = 0.00f),
+                LoftRing(0.50f, 0.56f, 0.52f, offsetZ = -0.02f)
+            ),
+            segments = 20
+        ).let {
+            heroTorsoBuffer = it.first
+            heroTorsoVertCount = it.second
+        }
+
+        // Sculpted human head & jawline (chin -> jaw -> cheeks -> brow -> crown)
+        buildLoftedMesh(
+            rings = listOf(
+                LoftRing(-0.50f, 0.24f, 0.26f, offsetZ = 0.10f),
+                LoftRing(-0.42f, 0.44f, 0.52f, offsetZ = 0.14f),
+                LoftRing(-0.26f, 0.68f, 0.72f, offsetZ = 0.08f),
+                LoftRing(-0.08f, 0.86f, 0.88f, offsetZ = 0.04f),
+                LoftRing(0.10f, 0.94f, 0.96f, offsetZ = 0.02f),
+                LoftRing(0.26f, 0.92f, 0.98f, offsetZ = -0.02f),
+                LoftRing(0.40f, 0.76f, 0.84f, offsetZ = -0.04f),
+                LoftRing(0.50f, 0.34f, 0.38f, offsetZ = -0.05f)
+            ),
+            segments = 20
+        ).let {
+            heroHeadBuffer = it.first
+            heroHeadVertCount = it.second
+        }
+
+        // Muscular Thigh (hip -> quad bulge -> tapered knee)
+        buildLoftedMesh(
+            rings = listOf(
+                LoftRing(-0.50f, 0.74f, 0.74f),
+                LoftRing(-0.22f, 0.84f, 0.86f, offsetZ = 0.04f),
+                LoftRing(0.10f, 0.98f, 1.00f, offsetZ = 0.06f),
+                LoftRing(0.36f, 1.04f, 1.02f),
+                LoftRing(0.50f, 0.96f, 0.94f)
+            ),
+            segments = 16
+        ).let {
+            heroThighBuffer = it.first
+            heroThighVertCount = it.second
+        }
+
+        // Muscular Calf (knee -> gastrocnemius curve -> slim ankle)
+        buildLoftedMesh(
+            rings = listOf(
+                LoftRing(-0.50f, 0.62f, 0.66f),
+                LoftRing(-0.25f, 0.70f, 0.74f, offsetZ = -0.04f),
+                LoftRing(0.08f, 0.94f, 1.00f, offsetZ = -0.06f),
+                LoftRing(0.34f, 0.90f, 0.92f, offsetZ = 0.02f),
+                LoftRing(0.50f, 0.82f, 0.84f)
+            ),
+            segments = 16
+        ).let {
+            heroCalfBuffer = it.first
+            heroCalfVertCount = it.second
+        }
+
+        // Athletic Arm Segment (smooth shoulder/elbow -> bicep/forearm taper -> wrist)
+        buildLoftedMesh(
+            rings = listOf(
+                LoftRing(-0.50f, 0.70f, 0.70f),
+                LoftRing(-0.18f, 0.82f, 0.84f),
+                LoftRing(0.16f, 0.98f, 1.00f),
+                LoftRing(0.38f, 0.96f, 0.96f),
+                LoftRing(0.50f, 0.82f, 0.82f)
+            ),
+            segments = 14
+        ).let {
+            heroArmBuffer = it.first
+            heroArmVertCount = it.second
+        }
+
+        // Contoured Combat Boot (sole -> toe/heel -> ankle collar)
+        buildLoftedMesh(
+            rings = listOf(
+                LoftRing(-0.50f, 0.96f, 1.04f, offsetZ = 0.08f),
+                LoftRing(-0.22f, 1.00f, 1.08f, offsetZ = 0.12f),
+                LoftRing(0.05f, 0.90f, 0.92f, offsetZ = 0.04f),
+                LoftRing(0.32f, 0.74f, 0.68f, offsetZ = -0.08f),
+                LoftRing(0.50f, 0.68f, 0.62f, offsetZ = -0.10f)
+            ),
+            segments = 16
+        ).let {
+            heroBootBuffer = it.first
+            heroBootVertCount = it.second
         }
     }
 
@@ -165,11 +308,13 @@ class GlLitRendererHelper {
         rotXDeg: Float = 0f,
         rotZDeg: Float = 0f,
         color: Color,
-        alpha: Float = 1f
+        alpha: Float = 1f,
+        specStrength: Float = 0.25f,
+        rimStrength: Float = 0.26f
     ) {
         setTransform(x, y, z, sx, sy, sz, rotYDeg, rotXDeg, rotZDeg)
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
-        drawGeometry(cubeBuffer, 36, color, alpha)
+        drawGeometry(cubeBuffer, 36, color, alpha, specStrength, rimStrength)
     }
 
     fun drawCylinder(
@@ -183,11 +328,13 @@ class GlLitRendererHelper {
         rotXDeg: Float = 0f,
         rotZDeg: Float = 0f,
         color: Color,
-        alpha: Float = 1f
+        alpha: Float = 1f,
+        specStrength: Float = 0.25f,
+        rimStrength: Float = 0.24f
     ) {
         setTransform(x, y, z, radius, height, radius, rotYDeg, rotXDeg, rotZDeg)
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
-        drawGeometry(cylinderBuffer, cylinderVertCount, color, alpha)
+        drawGeometry(cylinderBuffer, cylinderVertCount, color, alpha, specStrength, rimStrength)
     }
 
     fun drawEllipsoidCylinder(
@@ -204,14 +351,125 @@ class GlLitRendererHelper {
         taperedTorso: Boolean = false,
         taperedLimb: Boolean = false,
         color: Color,
-        alpha: Float = 1f
+        alpha: Float = 1f,
+        specStrength: Float = 0.24f,
+        rimStrength: Float = 0.30f
     ) {
         setTransform(x, y, z, rx, height, rz, rotYDeg, rotXDeg, rotZDeg)
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
         when {
-            taperedTorso -> drawGeometry(taperedTorsoBuffer, taperedTorsoVertCount, color, alpha)
-            taperedLimb -> drawGeometry(limbBuffer, limbVertCount, color, alpha)
-            else -> drawGeometry(cylinderBuffer, cylinderVertCount, color, alpha)
+            taperedTorso -> drawGeometry(taperedTorsoBuffer, taperedTorsoVertCount, color, alpha, specStrength, rimStrength)
+            taperedLimb -> drawGeometry(limbBuffer, limbVertCount, color, alpha, specStrength, rimStrength)
+            else -> drawGeometry(cylinderBuffer, cylinderVertCount, color, alpha, specStrength, rimStrength)
+        }
+    }
+
+    fun drawHeroTorso(
+        vpMatrix: FloatArray,
+        x: Float,
+        y: Float,
+        z: Float,
+        rx: Float,
+        height: Float,
+        rz: Float,
+        rotYDeg: Float = 0f,
+        rotXDeg: Float = 0f,
+        rotZDeg: Float = 0f,
+        color: Color,
+        alpha: Float = 1f,
+        specStrength: Float = 0.28f,
+        rimStrength: Float = 0.36f
+    ) {
+        setTransform(x, y, z, rx, height, rz, rotYDeg, rotXDeg, rotZDeg)
+        Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+        drawGeometry(heroTorsoBuffer, heroTorsoVertCount, color, alpha, specStrength, rimStrength)
+    }
+
+    fun drawHeroHead(
+        vpMatrix: FloatArray,
+        x: Float,
+        y: Float,
+        z: Float,
+        rx: Float,
+        height: Float,
+        rz: Float,
+        rotYDeg: Float = 0f,
+        rotXDeg: Float = 0f,
+        color: Color,
+        specStrength: Float = 0.14f,
+        rimStrength: Float = 0.32f
+    ) {
+        setTransform(x, y, z, rx, height, rz, rotYDeg, rotXDeg, 0f)
+        Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+        drawGeometry(heroHeadBuffer, heroHeadVertCount, color, 1f, specStrength, rimStrength)
+    }
+
+    fun drawHeroBoot(
+        vpMatrix: FloatArray,
+        x: Float,
+        y: Float,
+        z: Float,
+        rx: Float,
+        height: Float,
+        rz: Float,
+        rotYDeg: Float = 0f,
+        color: Color,
+        specStrength: Float = 0.32f,
+        rimStrength: Float = 0.26f
+    ) {
+        setTransform(x, y, z, rx, height, rz, rotYDeg, 0f, 0f)
+        Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+        drawGeometry(heroBootBuffer, heroBootVertCount, color, 1f, specStrength, rimStrength)
+    }
+
+    /**
+     * Connects two world-space joint coordinates cleanly with a sculpted anatomical limb segment
+     * (aligning local +Y axis from start -> end so shoulders, elbows, hands, hips, and knees never detach!).
+     */
+    fun drawLimbSegment(
+        vpMatrix: FloatArray,
+        start: Triple<Float, Float, Float>,
+        end: Triple<Float, Float, Float>,
+        rx: Float,
+        rz: Float = rx,
+        limbKind: Int = 0, // 0 = arm, 1 = thigh, 2 = calf
+        color: Color,
+        specStrength: Float = 0.20f,
+        rimStrength: Float = 0.30f
+    ) {
+        val dx = end.first - start.first
+        val dy = end.second - start.second
+        val dz = end.third - start.third
+        val len = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.02f)
+
+        val mx = (start.first + end.first) * 0.5f
+        val my = (start.second + end.second) * 0.5f
+        val mz = (start.third + end.third) * 0.5f
+
+        val ux = dx / len
+        val uy = dy / len
+        val uz = dz / len
+
+        // Align local +Y to (ux, uy, uz) via axis-angle rotation from (0,1,0)
+        val dot = uy.coerceIn(-1f, 1f)
+        Matrix.setIdentityM(modelMatrix, 0)
+        Matrix.translateM(modelMatrix, 0, mx, my, mz)
+        val ax = uz
+        val az = -ux
+        val aLen = hypot(ax, az)
+        if (aLen > 1e-4f) {
+            val angleDeg = Math.toDegrees(kotlin.math.acos(dot.toDouble())).toFloat()
+            Matrix.rotateM(modelMatrix, 0, angleDeg, ax / aLen, 0f, az / aLen)
+        } else if (dot < 0f) {
+            Matrix.rotateM(modelMatrix, 0, 180f, 1f, 0f, 0f)
+        }
+        Matrix.scaleM(modelMatrix, 0, rx, len, rz)
+        Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+
+        when (limbKind) {
+            1 -> drawGeometry(heroThighBuffer, heroThighVertCount, color, 1f, specStrength, rimStrength)
+            2 -> drawGeometry(heroCalfBuffer, heroCalfVertCount, color, 1f, specStrength, rimStrength)
+            else -> drawGeometry(heroArmBuffer, heroArmVertCount, color, 1f, specStrength, rimStrength)
         }
     }
 
@@ -226,11 +484,13 @@ class GlLitRendererHelper {
         rotYDeg: Float = 0f,
         rotXDeg: Float = 0f,
         color: Color,
-        alpha: Float = 1f
+        alpha: Float = 1f,
+        specStrength: Float = 0.22f,
+        rimStrength: Float = 0.28f
     ) {
         setTransform(x, y, z, rx, ry, rz, rotYDeg, rotXDeg, 0f)
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
-        drawGeometry(sphereBuffer, sphereVertCount, color, alpha)
+        drawGeometry(sphereBuffer, sphereVertCount, color, alpha, specStrength, rimStrength)
     }
 
     fun drawCone(
@@ -243,11 +503,13 @@ class GlLitRendererHelper {
         rotYDeg: Float = 0f,
         rotXDeg: Float = 0f,
         color: Color,
-        alpha: Float = 1f
+        alpha: Float = 1f,
+        specStrength: Float = 0.16f,
+        rimStrength: Float = 0.22f
     ) {
         setTransform(x, y, z, radius, height, radius, rotYDeg, rotXDeg, 0f)
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
-        drawGeometry(coneBuffer, coneVertCount, color, alpha)
+        drawGeometry(coneBuffer, coneVertCount, color, alpha, specStrength, rimStrength)
     }
 
     private fun setTransform(
@@ -269,10 +531,19 @@ class GlLitRendererHelper {
         Matrix.scaleM(modelMatrix, 0, sx, sy, sz)
     }
 
-    private fun drawGeometry(buffer: FloatBuffer, vertCount: Int, color: Color, alpha: Float) {
+    private fun drawGeometry(
+        buffer: FloatBuffer,
+        vertCount: Int,
+        color: Color,
+        alpha: Float,
+        specStrength: Float,
+        rimStrength: Float
+    ) {
         GLES20.glUniformMatrix4fv(uMvpHandle, 1, false, mvpMatrix, 0)
         GLES20.glUniformMatrix4fv(uModelHandle, 1, false, modelMatrix, 0)
         GLES20.glUniform4f(uColorHandle, color.red, color.green, color.blue, alpha)
+        GLES20.glUniform1f(uSpecStrengthHandle, specStrength)
+        GLES20.glUniform1f(uRimStrengthHandle, rimStrength)
 
         val stride = 6 * 4
         buffer.position(0)
@@ -304,6 +575,84 @@ class GlLitRendererHelper {
                 position(0)
             }
     }
+
+    private fun buildLoftedMesh(rings: List<LoftRing>, segments: Int): Pair<FloatBuffer, Int> {
+        val list = ArrayList<Float>((rings.size - 1) * segments * 6 * 6 + segments * 12 * 6)
+        val step = (2.0 * PI / segments).toFloat()
+
+        fun ringPoint(r: LoftRing, angle: Float): Triple<Float, Float, Float> {
+            val c = cos(angle)
+            val s = sin(angle)
+            val bulge = if (s > 0f && r.chestBulge > 0f) r.chestBulge * s * (0.6f + 0.4f * absCos(c)) else 0f
+            return Triple(c * r.rx, r.y, s * r.rz + r.offsetZ + bulge)
+        }
+
+        fun ringNormal(rIdx: Int, angle: Float): Triple<Float, Float, Float> {
+            val r = rings[rIdx]
+            val c = cos(angle)
+            val s = sin(angle)
+            val prev = rings[(rIdx - 1).coerceAtLeast(0)]
+            val next = rings[(rIdx + 1).coerceAtMost(rings.lastIndex)]
+            val dr = ((next.rx - prev.rx) + (next.rz - prev.rz)) * 0.5f
+            val dy = (next.y - prev.y).coerceAtLeast(0.02f)
+            val slope = -dr / dy
+            val nx = c / r.rx.coerceAtLeast(0.1f)
+            val nz = s / r.rz.coerceAtLeast(0.1f)
+            val ny = slope
+            val len = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(0.001f)
+            return Triple(nx / len, ny / len, nz / len)
+        }
+
+        for (ri in 0 until rings.lastIndex) {
+            val r0 = rings[ri]
+            val r1 = rings[ri + 1]
+            for (si in 0 until segments) {
+                val a0 = si * step
+                val a1 = (si + 1) * step
+
+                val p00 = ringPoint(r0, a0)
+                val p01 = ringPoint(r0, a1)
+                val p10 = ringPoint(r1, a0)
+                val p11 = ringPoint(r1, a1)
+
+                val n00 = ringNormal(ri, a0)
+                val n01 = ringNormal(ri, a1)
+                val n10 = ringNormal(ri + 1, a0)
+                val n11 = ringNormal(ri + 1, a1)
+
+                addVert(list, p00.first, p00.second, p00.third, n00.first, n00.second, n00.third)
+                addVert(list, p01.first, p01.second, p01.third, n01.first, n01.second, n01.third)
+                addVert(list, p11.first, p11.second, p11.third, n11.first, n11.second, n11.third)
+
+                addVert(list, p00.first, p00.second, p00.third, n00.first, n00.second, n00.third)
+                addVert(list, p11.first, p11.second, p11.third, n11.first, n11.second, n11.third)
+                addVert(list, p10.first, p10.second, p10.third, n10.first, n10.second, n10.third)
+            }
+        }
+
+        // Bottom & top caps
+        val bot = rings.first()
+        val top = rings.last()
+        for (si in 0 until segments) {
+            val a0 = si * step
+            val a1 = (si + 1) * step
+            val b0 = ringPoint(bot, a0)
+            val b1 = ringPoint(bot, a1)
+            addVert(list, 0f, bot.y, bot.offsetZ, 0f, -1f, 0f)
+            addVert(list, b1.first, b1.second, b1.third, 0f, -1f, 0f)
+            addVert(list, b0.first, b0.second, b0.third, 0f, -1f, 0f)
+
+            val t0 = ringPoint(top, a0)
+            val t1 = ringPoint(top, a1)
+            addVert(list, 0f, top.y, top.offsetZ, 0f, 1f, 0f)
+            addVert(list, t0.first, t0.second, t0.third, 0f, 1f, 0f)
+            addVert(list, t1.first, t1.second, t1.third, 0f, 1f, 0f)
+        }
+
+        return toFloatBuffer(list.toFloatArray()) to (list.size / 6)
+    }
+
+    private fun absCos(v: Float): Float = if (v < 0f) -v else v
 
     private fun buildUnitCube(): FloatBuffer {
         val v = floatArrayOf(

@@ -508,7 +508,7 @@ private class Battle3DRenderer(
                 muzzleFlash = c.muzzleFlashTimer > 0f,
                 skinTone = c.skinTone,
                 jacketColor = c.bodyColor,
-                trimColor = Color(0xFF283446),
+                trimColor = Color(0xFF3A4960),
                 accentColor = c.accentColor,
                 hairColor = c.hairColor,
                 weaponAccent = c.weapon.bulletColor,

@@ -144,20 +144,20 @@ private class Lobby3DRenderer : GLSurfaceView.Renderer {
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         gl.initGl()
         gl.setEnvironment(
-            lx = 0.35f,
-            ly = 0.62f,
-            lz = 0.76f,
-            fR = 0.15f,
-            fG = 0.12f,
-            fB = 0.14f,
-            fDensity = 0.012f
+            lx = 0.45f,
+            ly = 0.72f,
+            lz = 0.85f,
+            fR = 0.06f,
+            fG = 0.09f,
+            fB = 0.16f,
+            fDensity = 0.010f
         )
     }
 
     override fun onSurfaceChanged(unused: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
         val ratio = width.toFloat() / height.coerceAtLeast(1)
-        Matrix.perspectiveM(projMatrix, 0, 44f, ratio, 0.5f, 180f)
+        Matrix.perspectiveM(projMatrix, 0, 40f, ratio, 0.5f, 180f)
     }
 
     override fun onDrawFrame(unused: GL10?) {
@@ -170,14 +170,14 @@ private class Lobby3DRenderer : GLSurfaceView.Renderer {
             emoteTimer = (emoteTimer - dt).coerceAtLeast(0f)
         }
 
-        // Clean minimalist tactical backdrop (only the 3D character)
-        GLES20.glClearColor(0.055f, 0.085f, 0.145f, 1f)
+        // Clean minimalist studio backdrop (only the 3D character)
+        GLES20.glClearColor(0.062f, 0.094f, 0.162f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
         val camX = 0f
-        val camY = 1.56f
-        val camZ = 4.42f
-        Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, 0f, 1.15f, 0f, 0f, 1f, 0f)
+        val camY = 1.32f
+        val camZ = 3.55f
+        Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, 0f, 0.96f, 0f, 0f, 1f, 0f)
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
         gl.beginFrame(camX, camY, camZ)
@@ -186,14 +186,15 @@ private class Lobby3DRenderer : GLSurfaceView.Renderer {
         val bundle = currentBundle ?: return
         val weapon = currentWeapon ?: return
 
-        // Subtle soft shadow disc directly under the character's boots
-        gl.drawCylinder(vpMatrix, 0f, 0.0f, 0f, 0.68f, 0.015f, color = Color(0xFF020408), alpha = 0.65f)
+        // Subtle soft shadow + rim disc directly under the character's boots
+        gl.drawCylinder(vpMatrix, 0f, 0.006f, 0f, 0.62f, 0.012f, color = Color(0xFF03060C), alpha = 0.72f, specStrength = 0.08f, rimStrength = 0.10f)
+        gl.drawCylinder(vpMatrix, 0f, 0.002f, 0f, 0.67f, 0.004f, color = char.accentColor, alpha = 0.26f, specStrength = 0.40f, rimStrength = 0.55f)
 
         // 3D Articulated Character Only
         val emoteProgress = if (emoteTimer > 0f) (1.25f - emoteTimer) / 1.25f else 0f
-        val jumpY = if (emoteTimer > 0f) abs(sin(emoteProgress * PI.toFloat() * 2f)) * 0.45f else 0f
+        val jumpY = if (emoteTimer > 0f) abs(sin(emoteProgress * PI.toFloat() * 2f)) * 0.40f else 0f
         val spinEmote = if (emoteTimer > 0f) emoteProgress * 360f else 0f
-        val breath = sin(elapsed * 2.4f) * 0.025f
+        val breath = sin(elapsed * 2.4f) * 0.018f
         val yaw = userYawDeg + spinEmote
 
         drawSculptedCharacter3D(
