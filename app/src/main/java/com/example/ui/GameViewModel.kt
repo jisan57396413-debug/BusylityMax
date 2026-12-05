@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.CharacterBundle
+import com.example.data.CloudSyncRepository
 import com.example.data.GameCatalog
 import com.example.data.GameDatabase
 import com.example.data.GameModeType
@@ -16,6 +17,8 @@ import com.example.data.SpinOutcome
 import com.example.data.TopUpEventReward
 import com.example.data.TopUpPackage
 import com.example.data.WeaponSkin
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,9 +29,13 @@ import kotlinx.coroutines.launch
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val cloudSync: CloudSyncRepository by lazy {
+        CloudSyncRepository(application)
+    }
+
     private val repository: GameRepository by lazy {
         val db = GameDatabase.getInstance(application)
-        GameRepository(db.gameDao())
+        GameRepository(db.gameDao(), cloudSync)
     }
 
     val profile: StateFlow<PlayerProfileEntity> = repository.profileFlow.stateIn(
@@ -64,6 +71,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _isProcessingTopUp = MutableStateFlow(false)
     val isProcessingTopUp: StateFlow<Boolean> = _isProcessingTopUp.asStateFlow()
 
+    private val _isGoogleSigningIn = MutableStateFlow(false)
+    val isGoogleSigningIn: StateFlow<Boolean> = _isGoogleSigningIn.asStateFlow()
+
     private val _spinOutcome = MutableStateFlow<SpinOutcome?>(null)
     val spinOutcome: StateFlow<SpinOutcome?> = _spinOutcome.asStateFlow()
 
@@ -73,6 +83,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             repository.ensureInitialized()
+            val firebaseUser = Firebase.auth.currentUser
+            if (firebaseUser != null) {
+                repository.syncOrRestoreGoogleAccount(
+                    email = firebaseUser.email ?: "",
+                    displayName = firebaseUser.displayName
+                )
+            }
         }
     }
 
@@ -141,6 +158,28 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.toggleSound() }
     }
 
+    fun setGoogleSigningIn(loading: Boolean) {
+        _isGoogleSigningIn.value = loading
+    }
+
+    fun onGoogleCredentialSuccess(
+        email: String,
+        displayName: String?,
+        onComplete: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _isGoogleSigningIn.value = true
+            val result = repository.syncOrRestoreGoogleAccount(email, displayName)
+            _isGoogleSigningIn.value = false
+            result.onSuccess { msg ->
+                _toastMessage.value = msg
+                onComplete()
+            }.onFailure { err ->
+                _toastMessage.value = err.message ?: "Failed to sync Google account."
+            }
+        }
+    }
+
     fun signInAsGuest(nicknameInput: String? = null, onComplete: () -> Unit = {}) {
         viewModelScope.launch {
             repository.signInAsGuest(nicknameInput)
@@ -151,7 +190,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun signOut(onComplete: () -> Unit = {}) {
         viewModelScope.launch {
             repository.signOut()
-            _toastMessage.value = "Signed out from Guest profile."
+            _toastMessage.value = "Signed out of account."
             onComplete()
         }
     }

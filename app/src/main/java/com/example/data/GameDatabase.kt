@@ -42,6 +42,15 @@ interface GameDao {
     @Query("SELECT * FROM mission_progress")
     suspend fun getMissionsOnce(): List<MissionProgressEntity>
 
+    @Query("DELETE FROM unlocked_items")
+    suspend fun clearUnlockedItems()
+
+    @Query("DELETE FROM match_history")
+    suspend fun clearMatchHistory()
+
+    @Query("DELETE FROM mission_progress")
+    suspend fun clearMissions()
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMission(mission: MissionProgressEntity)
 }
@@ -53,7 +62,7 @@ interface GameDao {
         MatchHistoryEntity::class,
         MissionProgressEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class GameDatabase : RoomDatabase() {
@@ -78,6 +87,12 @@ abstract class GameDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN accountEmail TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): GameDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -85,7 +100,7 @@ abstract class GameDatabase : RoomDatabase() {
                     GameDatabase::class.java,
                     "busylity_max_db"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .fallbackToDestructiveMigration(true)
                     .build().also { INSTANCE = it }
             }

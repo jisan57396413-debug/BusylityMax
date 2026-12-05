@@ -15,8 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -39,7 +41,9 @@ import com.example.ui.screens.StoreScreen
 import com.example.ui.screens.TopUpScreen
 import com.example.ui.screens.VaultScreen
 import com.example.ui.screens.WeaponArmoryScreen
+import com.example.ui.screens.signOutFromGoogleAndFirebase
 import com.example.ui.theme.BusylityMaxTheme
+import kotlinx.coroutines.launch
 
 private const val ROUTE_SPLASH = "splash"
 private const val ROUTE_LOGIN = "login"
@@ -95,9 +99,12 @@ fun BusylityMaxApp(
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
     val isSpinning by viewModel.isSpinning.collectAsStateWithLifecycle()
     val isProcessingTopUp by viewModel.isProcessingTopUp.collectAsStateWithLifecycle()
+    val isGoogleSigningIn by viewModel.isGoogleSigningIn.collectAsStateWithLifecycle()
     val spinOutcome by viewModel.spinOutcome.collectAsStateWithLifecycle()
     val matchSummary by viewModel.lastMatchSummary.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(toastMessage) {
@@ -126,6 +133,16 @@ fun BusylityMaxApp(
             composable(ROUTE_LOGIN) {
                 LoginScreen(
                     profile = profile,
+                    isGoogleSigningIn = isGoogleSigningIn,
+                    onGoogleLoadingChanged = { viewModel.setGoogleSigningIn(it) },
+                    onGoogleSignedIn = { email, displayName ->
+                        viewModel.onGoogleCredentialSuccess(email, displayName) {
+                            navController.navigate(ROUTE_LOBBY) {
+                                popUpTo(ROUTE_LOGIN) { inclusive = true }
+                            }
+                        }
+                    },
+                    onAuthMessage = { msg -> viewModel.showToast(msg) },
                     onGuestSignIn = { nameInput ->
                         viewModel.signInAsGuest(nameInput) {
                             navController.navigate(ROUTE_LOBBY) {
@@ -139,7 +156,10 @@ fun BusylityMaxApp(
                         }
                     },
                     onSignOut = {
-                        viewModel.signOut()
+                        coroutineScope.launch {
+                            signOutFromGoogleAndFirebase(context)
+                            viewModel.signOut()
+                        }
                     }
                 )
             }
@@ -168,9 +188,12 @@ fun BusylityMaxApp(
                     onUpdateNickname = { viewModel.updateNickname(it) },
                     onToggleSound = { viewModel.toggleSound() },
                     onSignOut = {
-                        viewModel.signOut {
-                            navController.navigate(ROUTE_LOGIN) {
-                                popUpTo(ROUTE_LOBBY) { inclusive = true }
+                        coroutineScope.launch {
+                            signOutFromGoogleAndFirebase(context)
+                            viewModel.signOut {
+                                navController.navigate(ROUTE_LOGIN) {
+                                    popUpTo(ROUTE_LOBBY) { inclusive = true }
+                                }
                             }
                         }
                     }

@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.util.Log
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -28,11 +32,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,17 +63,26 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.example.data.PlayerProfileEntity
 import com.example.ui.theme.BlazeAmber
-import com.example.ui.theme.BorderGlow
 import com.example.ui.theme.BooyahCrimson
+import com.example.ui.theme.BorderGlow
 import com.example.ui.theme.CardSlate
 import com.example.ui.theme.DiamondCyan
 import com.example.ui.theme.FlameOrange
@@ -75,7 +92,122 @@ import com.example.ui.theme.SquadEmerald
 import com.example.ui.theme.TacticalSlate
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.Firebase
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+suspend fun signOutFromGoogleAndFirebase(context: Context) {
+    withContext(NonCancellable) {
+        try {
+            CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+        } catch (e: Exception) {
+            Log.w("Auth", "Failed to clear credential state", e)
+        }
+        Firebase.auth.signOut()
+    }
+}
+
+private suspend fun attemptAutoSignIn(
+    activity: Activity,
+    onSuccess: (String, String?) -> Unit
+) {
+    try {
+        val credentialManager = CredentialManager.create(activity)
+        val serverClientId = activity.getString(R.string.default_web_client_id)
+        val googleIdOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(true)
+            .setServerClientId(serverClientId)
+            .setAutoSelectEnabled(true)
+            .build()
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(googleIdOption)
+            .build()
+        val result = credentialManager.getCredential(activity, request)
+        val credential = result.credential
+        if (credential is CustomCredential &&
+            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+        ) {
+            val googleIdToken = GoogleIdTokenCredential.createFrom(credential.data)
+            val firebaseCred = GoogleAuthProvider.getCredential(googleIdToken.idToken, null)
+            val authResult = Firebase.auth.signInWithCredential(firebaseCred).await()
+            val user = authResult.user
+            if (user != null) {
+                onSuccess(user.email ?: "", user.displayName)
+            }
+        }
+    } catch (_: NoCredentialException) {
+        // Expected when no previously authorized Google account exists on device
+    } catch (e: GetCredentialCancellationException) {
+        Log.w("Auth", "Silent Google sign-in cancelled", e)
+    } catch (e: GetCredentialException) {
+        Log.w("Auth", "Silent Google sign-in skipped: ${e.message}")
+    } catch (e: Exception) {
+        Log.w("Auth", "Silent Google sign-in failed", e)
+    }
+}
+
+private suspend fun signInWithGoogleInteractive(
+    activity: Activity,
+    onLoadingChanged: (Boolean) -> Unit,
+    onSuccess: (String, String?) -> Unit,
+    onMessage: (String) -> Unit
+) {
+    onLoadingChanged(true)
+    try {
+        val credentialManager = CredentialManager.create(activity)
+        val serverClientId = activity.getString(R.string.default_web_client_id)
+        val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(serverClientId)
+            .build()
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(signInWithGoogleOption)
+            .build()
+        val result = credentialManager.getCredential(activity, request)
+        val credential = result.credential
+        if (credential is CustomCredential &&
+            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+        ) {
+            val googleIdToken = GoogleIdTokenCredential.createFrom(credential.data)
+            val firebaseCred = GoogleAuthProvider.getCredential(googleIdToken.idToken, null)
+            val authResult = Firebase.auth.signInWithCredential(firebaseCred).await()
+            val user = authResult.user
+            if (user != null) {
+                onSuccess(user.email ?: "", user.displayName)
+            } else {
+                onLoadingChanged(false)
+                onMessage("Google Sign-In did not return an account.")
+            }
+        } else {
+            onLoadingChanged(false)
+            onMessage("Unsupported Google credential returned.")
+        }
+    } catch (e: GetCredentialCancellationException) {
+        Log.w("Auth", "Google sign-in cancelled by user", e)
+        onLoadingChanged(false)
+        onMessage("Google sign-in cancelled.")
+    } catch (e: GetCredentialException) {
+        Log.e("Auth", "Google sign-in failed", e)
+        onLoadingChanged(false)
+        onMessage("Google Sign-In failed: ${e.errorMessage ?: e.localizedMessage ?: "Try again"}")
+    } catch (e: Exception) {
+        Log.e("Auth", "Google sign-in failed", e)
+        onLoadingChanged(false)
+        onMessage("Google Sign-In error: ${e.localizedMessage ?: "Try again"}")
+    }
+}
 
 @Composable
 fun SplashLogoScreen(
@@ -228,11 +360,26 @@ fun SplashLogoScreen(
 @Composable
 fun LoginScreen(
     profile: PlayerProfileEntity,
+    isGoogleSigningIn: Boolean,
+    onGoogleLoadingChanged: (Boolean) -> Unit,
+    onGoogleSignedIn: (String, String?) -> Unit,
+    onAuthMessage: (String) -> Unit,
     onGuestSignIn: (String) -> Unit,
     onEnterLobby: () -> Unit,
     onSignOut: () -> Unit
 ) {
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    val coroutineScope = rememberCoroutineScope()
     var guestNameDraft by remember(profile.nickname) { mutableStateOf(profile.nickname) }
+
+    LaunchedEffect(Unit) {
+        if (Firebase.auth.currentUser == null && !profile.isSignedIn && activity != null) {
+            attemptAutoSignIn(activity) { email, displayName ->
+                onGoogleSignedIn(email, displayName)
+            }
+        }
+    }
 
     val pulseAlpha by rememberInfiniteTransition(label = "tap_begin").animateFloat(
         initialValue = 0.72f,
@@ -385,6 +532,86 @@ fun LoginScreen(
                         fontWeight = FontWeight.ExtraBold
                     )
 
+                    // Primary Google (Gmail) Sign-In via Jetpack Credential Manager + Firebase Auth
+                    Button(
+                        onClick = {
+                            if (activity == null) {
+                                onAuthMessage("Unable to launch Google Sign-In.")
+                                return@Button
+                            }
+                            if (!isGoogleSigningIn) {
+                                coroutineScope.launch {
+                                    signInWithGoogleInteractive(
+                                        activity = activity,
+                                        onLoadingChanged = onGoogleLoadingChanged,
+                                        onSuccess = onGoogleSignedIn,
+                                        onMessage = onAuthMessage
+                                    )
+                                }
+                            }
+                        },
+                        enabled = !isGoogleSigningIn,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = Color(0xFF1F1F1F),
+                            disabledContainerColor = Color.White.copy(alpha = 0.7f)
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("google_signin_button")
+                    ) {
+                        if (isGoogleSigningIn) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.5.dp,
+                                color = Color(0xFF1A73E8),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "SYNCING GOOGLE ACCOUNT...",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF1A73E8)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "G",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.sp
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "SIGN IN WITH GOOGLE",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderGlow.copy(alpha = 0.5f))
+                        Text(
+                            text = "OR GUEST MODE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderGlow.copy(alpha = 0.5f))
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -410,6 +637,7 @@ fun LoginScreen(
 
                         Button(
                             onClick = { onGuestSignIn(guestNameDraft) },
+                            enabled = !isGoogleSigningIn,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = FlameOrange,
                                 contentColor = NightNavy
@@ -434,12 +662,18 @@ fun LoginScreen(
                     }
 
                     Text(
-                        text = "Guest mode saves your profile, rank & items locally on this device.",
+                        text = "Sign in with Google to save & restore your account anytime. Guest saves on this device only.",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                         textAlign = TextAlign.Center
                     )
                 } else {
+                    val isGoogleAccount = profile.authProvider == "GOOGLE"
+                    val accountLabel = if (isGoogleAccount && profile.accountEmail.isNotBlank()) {
+                        "GOOGLE • ${profile.accountEmail}"
+                    } else {
+                        "${profile.authProvider} • ${profile.nickname}"
+                    }
                     Surface(
                         color = CardSlate.copy(alpha = 0.85f),
                         shape = RoundedCornerShape(12.dp),
@@ -455,21 +689,25 @@ fun LoginScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.VerifiedUser,
+                                    imageVector = if (isGoogleAccount) Icons.Filled.CloudDone else Icons.Filled.VerifiedUser,
                                     contentDescription = null,
                                     tint = SquadEmerald,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "${profile.authProvider} • ${profile.nickname}",
+                                    text = accountLabel,
                                     style = MaterialTheme.typography.titleSmall,
                                     color = TextPrimary,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Lv ${profile.level} • ${profile.brRankPoints} RP",
                                 style = MaterialTheme.typography.labelMedium,

@@ -23,6 +23,8 @@ import com.example.game.BattleEngine
 import com.example.game.DropState
 import com.example.game.LootType
 import com.example.game.MatchHudSnapshot
+import com.example.game.VehicleObj
+import com.example.game.VehicleType
 import com.example.ui.theme.BooyahCrimson
 import com.example.ui.theme.DiamondCyan
 import com.example.ui.theme.FlameOrange
@@ -149,7 +151,7 @@ private class Battle3DRenderer(
             fR = 0.56f,
             fG = 0.72f,
             fB = 0.85f,
-            fDensity = 0.0042f
+            fDensity = 0.0026f
         )
     }
 
@@ -162,7 +164,7 @@ private class Battle3DRenderer(
 
     private fun updateProjection(fovDeg: Float) {
         val ratio = viewW.toFloat() / viewH.coerceAtLeast(1)
-        Matrix.perspectiveM(projMatrix, 0, fovDeg, ratio, 0.4f, 320f)
+        Matrix.perspectiveM(projMatrix, 0, fovDeg, ratio, 0.4f, 450f)
     }
 
     override fun onDrawFrame(unused: GL10?) {
@@ -241,12 +243,21 @@ private class Battle3DRenderer(
                 camY = (pyAlt + 3.8f + sin(pitch) * paraDist * 0.72f).coerceAtLeast(1.2f)
             }
             DropState.LANDED -> {
-                val camDist = if (engine.isScoped) 2.1f else 5.0f
-                val shoulderRight = if (engine.isScoped) 0.52f else 0.78f
-                val camHeight = 2.25f - crouchDrop
-                targetY = pyJump + 1.45f - crouchDrop
-                targetX = px + forwardX * 4.5f + rightX * shoulderRight * 0.4f
-                targetZ = pz + forwardZ * 4.5f + rightZ * shoulderRight * 0.4f
+                val isDriving = p.inVehicleId != null
+                val camDist = when {
+                    isDriving -> 7.6f
+                    engine.isScoped -> 2.1f
+                    else -> 5.0f
+                }
+                val shoulderRight = when {
+                    isDriving -> 0f
+                    engine.isScoped -> 0.52f
+                    else -> 0.78f
+                }
+                val camHeight = if (isDriving) 3.15f else (2.25f - crouchDrop)
+                targetY = if (isDriving) 1.35f else (pyJump + 1.45f - crouchDrop)
+                targetX = px + forwardX * (if (isDriving) 3.2f else 4.5f) + rightX * shoulderRight * 0.4f
+                targetZ = pz + forwardZ * (if (isDriving) 3.2f else 4.5f) + rightZ * shoulderRight * 0.4f
                 camX = px - forwardX * camDist * cos(pitch) + rightX * shoulderRight
                 camZ = pz - forwardZ * camDist * cos(pitch) + rightZ * shoulderRight
                 camY = (pyJump + camHeight + sin(pitch) * camDist * 0.65f).coerceAtLeast(0.55f)
@@ -259,8 +270,9 @@ private class Battle3DRenderer(
         gl.beginFrame(camX, camY, camZ)
 
         drawBermudaTerrain(engine)
-        val cullRadius = if (p.dropState == DropState.LANDED) 150f else 240f
+        val cullRadius = if (p.dropState == DropState.LANDED) 185f else 300f
         drawBuildingsAndTrees(engine, px, pz, cullRadius)
+        drawVehicles(engine, px, pz, cullRadius)
         drawGlooWalls(engine)
         drawLootDrops(engine)
         if (engine.mode == GameModeType.BR_RANKED && engine.planeProgress < 1f) {
@@ -367,25 +379,34 @@ private class Battle3DRenderer(
 
         if (engine.mode == GameModeType.BR_RANKED) {
             // Dirt terrain zones around Peak & Pochinok
-            gl.drawBox(vpMatrix, cx * 0.55f, 0.01f, cz * 0.55f, 26f, 0.02f, 20f, rotYDeg = 15f, color = Color(0xFF695A42))
-            gl.drawBox(vpMatrix, cx * 1.42f, 0.01f, cz * 1.38f, 30f, 0.02f, 22f, rotYDeg = -18f, color = Color(0xFF695A42))
+            gl.drawBox(vpMatrix, cx * 0.55f, 0.01f, cz * 0.55f, 38f, 0.02f, 28f, rotYDeg = 15f, color = Color(0xFF695A42))
+            gl.drawBox(vpMatrix, cx * 1.42f, 0.01f, cz * 1.38f, 42f, 0.02f, 30f, rotYDeg = -18f, color = Color(0xFF695A42))
 
-            // Cross-island Asphalt Highways
+            // Cross-island & perimeter Asphalt Highways
             val roadX = ww * 0.48f
             val roadZ = wh * 0.48f
-            gl.drawBox(vpMatrix, roadX, 0.02f, cz, 6.2f, 0.03f, wh, color = Color(0xFF2F3640))
-            gl.drawBox(vpMatrix, cx, 0.025f, roadZ, ww, 0.03f, 6.2f, color = Color(0xFF2F3640))
+            val loopLeft = ww * 0.20f
+            val loopRight = ww * 0.79f
+            val loopTop = wh * 0.19f
+            val loopBottom = wh * 0.79f
+
+            gl.drawBox(vpMatrix, roadX, 0.02f, cz, 6.8f, 0.03f, wh, color = Color(0xFF2F3640))
+            gl.drawBox(vpMatrix, cx, 0.025f, roadZ, ww, 0.03f, 6.8f, color = Color(0xFF2F3640))
+            gl.drawBox(vpMatrix, loopLeft, 0.02f, cz, 4.6f, 0.025f, wh * 0.68f, color = Color(0xFF343C47))
+            gl.drawBox(vpMatrix, loopRight, 0.02f, cz, 4.6f, 0.025f, wh * 0.68f, color = Color(0xFF343C47))
+            gl.drawBox(vpMatrix, cx, 0.022f, loopTop, ww * 0.68f, 0.025f, 4.6f, color = Color(0xFF343C47))
+            gl.drawBox(vpMatrix, cx, 0.022f, loopBottom, ww * 0.68f, 0.025f, 4.6f, color = Color(0xFF343C47))
 
             // Dashed Road Center Stripes
             var d = 3f
             while (d < wh) {
                 gl.drawBox(vpMatrix, roadX, 0.045f, d, 0.28f, 0.02f, 2.2f, color = Color(0xFFE8BE4A))
-                d += 6f
+                d += 6.5f
             }
             var dx = 3f
             while (dx < ww) {
                 gl.drawBox(vpMatrix, dx, 0.048f, roadZ, 2.2f, 0.02f, 0.28f, color = Color(0xFFE8BE4A))
-                dx += 6f
+                dx += 6.5f
             }
         }
 
@@ -396,15 +417,17 @@ private class Battle3DRenderer(
                 poi.x / WORLD_SCALE,
                 0.02f,
                 poi.y / WORLD_SCALE,
-                if (poi.isMajor) 14f else 9f,
+                if (poi.isMajor) 18f else 11f,
                 0.04f,
-                if (poi.isMajor) 14f else 9f,
+                if (poi.isMajor) 18f else 11f,
                 color = Color(0xFF596270)
             )
         }
     }
 
     private fun drawBuildingsAndTrees(engine: BattleEngine, playerX: Float, playerZ: Float, cullRadius: Float) {
+        val windowGlass = Color(0xFF7EC8E3)
+        val trimDark = Color(0xFF1B2432)
         for (i in 0 until engine.obstacles.size) {
             val ob = engine.obstacles[i]
             val bx = (ob.x + ob.w * 0.5f) / WORLD_SCALE
@@ -416,18 +439,112 @@ private class Battle3DRenderer(
             val bh = ob.height / WORLD_SCALE
 
             if (ob.isTree) {
-                gl.drawCylinder(vpMatrix, bx, bh * 0.22f, bz, 0.35f, bh * 0.44f, color = Color(0xFF5D4037))
-                gl.drawCone(vpMatrix, bx, bh * 0.56f, bz, bw * 0.58f, bh * 0.48f, color = Color(0xFF235232))
-                gl.drawCone(vpMatrix, bx, bh * 0.82f, bz, bw * 0.42f, bh * 0.38f, color = Color(0xFF337045))
+                gl.drawCylinder(vpMatrix, bx, bh * 0.22f, bz, 0.38f, bh * 0.44f, color = Color(0xFF5D4037))
+                gl.drawCone(vpMatrix, bx, bh * 0.56f, bz, bw * 0.62f, bh * 0.48f, color = Color(0xFF235232))
+                gl.drawCone(vpMatrix, bx, bh * 0.84f, bz, bw * 0.44f, bh * 0.40f, color = Color(0xFF337045))
             } else {
+                // Concrete foundation slab
+                gl.drawBox(vpMatrix, bx, 0.16f, bz, bw + 0.65f, 0.32f, bd + 0.65f, color = Color(0xFF3A424E))
+                // Main multi-story building body
                 gl.drawBox(vpMatrix, bx, bh * 0.5f, bz, bw, bh, bd, color = ob.wallColor)
-                gl.drawBox(vpMatrix, bx, bh * 0.62f, bz, bw + 0.08f, bh * 0.16f, bd + 0.08f, color = Color(0xFF1B2432))
-                gl.drawBox(vpMatrix, bx, bh + 0.18f, bz, bw + 0.45f, 0.36f, bd + 0.45f, color = ob.roofColor)
+                // Ground-floor dark doorway frames on front/back faces
+                gl.drawBox(vpMatrix, bx, 1.05f, bz, 1.25f, 2.0f, bd + 0.12f, color = Color(0xFF261E1B))
+                // Multi-floor glowing glass windows bands
+                val floors = if (bh > 6.5f) 2 else 1
+                for (fl in 0 until floors) {
+                    val wy = if (floors == 2) bh * (0.42f + fl * 0.30f) else bh * 0.56f
+                    gl.drawBox(vpMatrix, bx, wy, bz, bw + 0.10f, bh * 0.16f, bd * 0.72f, color = windowGlass)
+                    gl.drawBox(vpMatrix, bx, wy, bz, bw * 0.72f, bh * 0.16f, bd + 0.10f, color = windowGlass)
+                    gl.drawBox(vpMatrix, bx, wy + bh * 0.11f, bz, bw + 0.16f, 0.12f, bd + 0.16f, color = trimDark)
+                }
+                // Stepped Roof Slab & Parapet Trim
+                gl.drawBox(vpMatrix, bx, bh + 0.22f, bz, bw + 0.55f, 0.44f, bd + 0.55f, color = ob.roofColor)
+                gl.drawBox(vpMatrix, bx, bh + 0.56f, bz, bw * 0.65f, 0.26f, bd * 0.65f, color = trimDark)
 
                 if (ob.isTower) {
-                    gl.drawBox(vpMatrix, bx, bh + 1.4f, bz, bw * 0.56f, 2.2f, bd * 0.56f, color = ob.wallColor)
-                    gl.drawBox(vpMatrix, bx, bh + 1.8f, bz, bw * 0.59f, 0.55f, bd * 0.59f, color = GoldCoin)
-                    gl.drawCone(vpMatrix, bx, bh + 3.4f, bz, bw * 0.44f, 2.0f, color = ob.roofColor)
+                    gl.drawBox(vpMatrix, bx, bh + 1.55f, bz, bw * 0.56f, 2.3f, bd * 0.56f, color = ob.wallColor)
+                    gl.drawBox(vpMatrix, bx, bh + 1.95f, bz, bw * 0.60f, 0.55f, bd * 0.60f, color = GoldCoin)
+                    gl.drawCone(vpMatrix, bx, bh + 3.6f, bz, bw * 0.46f, 2.2f, color = ob.roofColor)
+                }
+            }
+        }
+    }
+
+    private fun drawVehicles(engine: BattleEngine, playerX: Float, playerZ: Float, cullRadius: Float) {
+        for (i in 0 until engine.vehicles.size) {
+            val v = engine.vehicles[i]
+            val vx = v.x / WORLD_SCALE
+            val vz = v.y / WORLD_SCALE
+            if (hypot(vx - playerX, vz - playerZ) > cullRadius) continue
+
+            val rotYDeg = 90f - Math.toDegrees(v.angle.toDouble()).toFloat()
+            val rad = Math.toRadians(rotYDeg.toDouble()).toFloat()
+            val sinY = sin(rad)
+            val cosY = cos(rad)
+            fun vPos(lx: Float, ly: Float, lz: Float): Triple<Float, Float, Float> {
+                val wx = vx + lx * cosY + lz * sinY
+                val wz = vz - lx * sinY + lz * cosY
+                return Triple(wx, ly, wz)
+            }
+
+            val bodyCol = if (v.destroyed) Color(0xFF282C34) else v.type.bodyColor
+            val accentCol = if (v.destroyed) Color(0xFF3E4451) else v.type.accentColor
+
+            // Vehicle shadow
+            gl.drawCylinder(vpMatrix, vx, 0.03f, vz, 1.45f, 0.02f, color = Color.Black, alpha = 0.42f)
+
+            if (v.type == VehicleType.CYBER_BIKE) {
+                gl.drawBox(vpMatrix, vx, 0.65f, vz, 0.46f, 0.52f, 2.15f, rotYDeg = rotYDeg, color = bodyCol)
+                val (cx, cy, cz) = vPos(0f, 1.05f, 0.35f)
+                gl.drawBox(vpMatrix, cx, cy, cz, 0.42f, 0.42f, 0.72f, rotYDeg = rotYDeg, color = DiamondCyan)
+                listOf(-0.85f, 0.85f).forEach { zOff ->
+                    val (wx, wy, wz) = vPos(0f, 0.42f, zOff)
+                    gl.drawCylinder(vpMatrix, wx, wy, wz, radius = 0.42f, height = 0.24f, rotYDeg = rotYDeg, rotXDeg = v.wheelSpinDeg, color = Color(0xFF181C24))
+                }
+            } else {
+                val isMonster = v.type == VehicleType.MONSTER_TRUCK
+                val chassisY = if (isMonster) 1.08f else 0.72f
+                val chassisH = if (isMonster) 0.82f else 0.64f
+                val bodyW = if (isMonster) 2.25f else 1.85f
+                val bodyL = if (isMonster) 3.85f else 3.65f
+                val wheelRadius = if (isMonster) 0.72f else 0.46f
+
+                // Lower chassis + Hood/Trunk
+                gl.drawBox(vpMatrix, vx, chassisY, vz, bodyW, chassisH, bodyL, rotYDeg = rotYDeg, color = bodyCol)
+                // Cabin & windshield
+                val (cabX, cabY, cabZ) = vPos(0f, chassisY + chassisH * 0.72f, -0.15f)
+                gl.drawBox(vpMatrix, cabX, cabY, cabZ, bodyW * 0.84f, 0.62f, bodyL * 0.48f, rotYDeg = rotYDeg, color = DiamondCyan)
+                val (roofX, roofY, roofZ) = vPos(0f, chassisY + chassisH * 1.18f, -0.18f)
+                gl.drawBox(vpMatrix, roofX, roofY, roofZ, bodyW * 0.80f, 0.14f, bodyL * 0.42f, rotYDeg = rotYDeg, color = accentCol)
+
+                // Headlights & Taillights
+                if (!v.destroyed) {
+                    listOf(-0.56f, 0.56f).forEach { xOff ->
+                        val (hx, hy, hz) = vPos(xOff, chassisY + 0.05f, bodyL * 0.51f)
+                        gl.drawBox(vpMatrix, hx, hy, hz, 0.34f, 0.18f, 0.08f, rotYDeg = rotYDeg, color = GoldCoin)
+                        val (tx, ty, tz) = vPos(xOff, chassisY + 0.05f, -bodyL * 0.51f)
+                        gl.drawBox(vpMatrix, tx, ty, tz, 0.34f, 0.18f, 0.08f, rotYDeg = rotYDeg, color = BooyahCrimson)
+                    }
+                }
+
+                // 4 Wheels
+                val axleX = bodyW * 0.50f
+                val axleZ = bodyL * 0.34f
+                listOf(-axleX, axleX).forEach { wxOff ->
+                    listOf(-axleZ, axleZ).forEach { wzOff ->
+                        val (wx, wy, wz) = vPos(wxOff, wheelRadius, wzOff)
+                        gl.drawCylinder(
+                            vpMatrix,
+                            wx,
+                            wy,
+                            wz,
+                            radius = wheelRadius,
+                            height = 0.32f,
+                            rotYDeg = rotYDeg + 90f,
+                            rotXDeg = 90f,
+                            color = Color(0xFF151922)
+                        )
+                    }
                 }
             }
         }
@@ -467,10 +584,13 @@ private class Battle3DRenderer(
         for (i in 0 until engine.combatants.size) {
             val c = engine.combatants[i]
             if (!c.alive || c.dropState == DropState.IN_PLANE) continue
+            val drivingVehicle = c.inVehicleId?.let { vid -> engine.vehicles.firstOrNull { it.id == vid && !it.destroyed } }
+            if (drivingVehicle != null && drivingVehicle.type != VehicleType.CYBER_BIKE) continue
 
             val cx = c.x / WORLD_SCALE
             val cz = c.y / WORLD_SCALE
-            val baseY = (c.altitude + c.jumpHeight) / WORLD_SCALE
+            val bikeOffset = if (drivingVehicle?.type == VehicleType.CYBER_BIKE) 0.55f else 0f
+            val baseY = (c.altitude + c.jumpHeight) / WORLD_SCALE + bikeOffset
 
             // Ground shadow
             val shadowAlpha = (0.38f - (c.altitude / 550f) * 0.24f).coerceAtLeast(0.12f)

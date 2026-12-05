@@ -88,4 +88,40 @@ class BattleEconomyUnitTest {
         assertTrue(GameCatalog.memberships.size >= 2)
         assertTrue(GameCatalog.topUpEventRewards.isNotEmpty())
     }
+
+    @Test
+    fun enlargedMapBuildingsVehiclesAndNpcBalanceTest() {
+        val brEngine = BattleEngine(
+            mode = GameModeType.BR_RANKED,
+            playerName = "Tester",
+            bundleId = "bundle_spider_symbiote",
+            equippedWeaponId = "wpn_scar_spider",
+            characterId = "char_spiderman"
+        )
+        assertTrue(brEngine.worldWidth >= 4200f && brEngine.worldHeight >= 4200f)
+        assertTrue(brEngine.mapPois.size >= 12)
+        assertTrue(brEngine.obstacles.count { !it.isTree } >= 30)
+        assertTrue(brEngine.vehicles.size >= 8)
+        assertTrue(brEngine.combatants.filter { !it.isPlayer }.all { it.lootDelayTimer > 0f })
+
+        val trainingEngine = BattleEngine(
+            mode = GameModeType.TRAINING,
+            playerName = "Driver",
+            bundleId = "bundle_inferno",
+            equippedWeaponId = "wpn_scar_titan",
+            characterId = "char_kairo"
+        )
+        assertTrue(trainingEngine.vehicles.isNotEmpty())
+        val car = trainingEngine.vehicles.first()
+        trainingEngine.player.x = car.x + 20f
+        trainingEngine.player.y = car.y
+        trainingEngine.toggleVehicleDrive()
+        assertEquals(car.id, trainingEngine.player.inVehicleId)
+        trainingEngine.boostVehicle()
+        trainingEngine.step(0.05f, 0f, -1f, false, 0f, 0f, 0f)
+        assertTrue(car.speed > 0f)
+        trainingEngine.toggleVehicleDrive()
+        assertEquals(null, trainingEngine.player.inVehicleId)
+    }
 }
+

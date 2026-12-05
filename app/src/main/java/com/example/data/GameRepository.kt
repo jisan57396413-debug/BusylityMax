@@ -12,7 +12,10 @@ data class SpinOutcome(
     val totalDiamondBonus: Int
 )
 
-class GameRepository(private val dao: GameDao) {
+class GameRepository(
+    private val dao: GameDao,
+    private val cloudSync: CloudSyncRepository? = null
+) {
 
     val profileFlow: Flow<PlayerProfileEntity> = dao.observeProfile().map { it ?: PlayerProfileEntity() }
 
@@ -28,14 +31,7 @@ class GameRepository(private val dao: GameDao) {
         if (dao.getProfileOnce() == null) {
             dao.upsertProfile(PlayerProfileEntity())
         }
-        dao.insertUnlockedItem(UnlockedItemEntity("char_kairo", "CHARACTER"))
-        dao.insertUnlockedItem(UnlockedItemEntity("char_spiderman", "CHARACTER"))
-        dao.insertUnlockedItem(UnlockedItemEntity("char_rika", "CHARACTER"))
-        dao.insertUnlockedItem(UnlockedItemEntity("char_kenji", "CHARACTER"))
-        dao.insertUnlockedItem(UnlockedItemEntity("bundle_rookie", "BUNDLE"))
-        dao.insertUnlockedItem(UnlockedItemEntity("bundle_spider_symbiote", "BUNDLE"))
-        dao.insertUnlockedItem(UnlockedItemEntity("wpn_scar_titan", "WEAPON"))
-        dao.insertUnlockedItem(UnlockedItemEntity("wpn_scar_spider", "WEAPON"))
+        insertStarterUnlockedItems()
         val existingMissions = dao.getMissionsOnce().associateBy { it.missionId }
         GameCatalog.missions.forEach { def ->
             if (!existingMissions.containsKey(def.id)) {
@@ -44,51 +40,186 @@ class GameRepository(private val dao: GameDao) {
         }
     }
 
+    private suspend fun insertStarterUnlockedItems() {
+        dao.insertUnlockedItem(UnlockedItemEntity("char_kairo", "CHARACTER"))
+        dao.insertUnlockedItem(UnlockedItemEntity("char_spiderman", "CHARACTER"))
+        dao.insertUnlockedItem(UnlockedItemEntity("char_rika", "CHARACTER"))
+        dao.insertUnlockedItem(UnlockedItemEntity("char_kenji", "CHARACTER"))
+        dao.insertUnlockedItem(UnlockedItemEntity("bundle_rookie", "BUNDLE"))
+        dao.insertUnlockedItem(UnlockedItemEntity("bundle_spider_symbiote", "BUNDLE"))
+        dao.insertUnlockedItem(UnlockedItemEntity("wpn_scar_titan", "WEAPON"))
+        dao.insertUnlockedItem(UnlockedItemEntity("wpn_scar_spider", "WEAPON"))
+    }
+
+    private fun categoryForItemId(itemId: String): String {
+        return when {
+            itemId.startsWith("char_") -> "CHARACTER"
+            itemId.startsWith("bundle_") -> "BUNDLE"
+            itemId.startsWith("wpn_") -> "WEAPON"
+            itemId.startsWith("topup_evt_") -> "TOPUP_MILESTONE"
+            else -> "BUNDLE"
+        }
+    }
+
+    private suspend fun syncCloudProfileIfSignedIn() {
+        val sync = cloudSync ?: return
+        if (!sync.isGoogleSignedIn()) return
+        val current = dao.getProfileOnce() ?: return
+        if (current.authProvider != "GOOGLE") return
+        val unlockedIds = dao.getUnlockedItemsOnce().map { it.itemId }.toSet()
+        sync.syncProfileState(current, unlockedIds)
+    }
+
     suspend fun setSelectedMode(mode: GameModeType) {
         val current = dao.getProfileOnce() ?: PlayerProfileEntity()
         dao.upsertProfile(current.copy(selectedMode = mode.name))
+        syncCloudProfileIfSignedIn()
     }
 
     suspend fun setSquadSize(size: String) {
         val current = dao.getProfileOnce() ?: PlayerProfileEntity()
         dao.upsertProfile(current.copy(selectedSquadSize = size))
+        syncCloudProfileIfSignedIn()
     }
 
     suspend fun equipCharacter(characterId: String) {
         val current = dao.getProfileOnce() ?: PlayerProfileEntity()
         dao.upsertProfile(current.copy(equippedCharacterId = characterId))
+        syncCloudProfileIfSignedIn()
     }
 
     suspend fun equipBundle(bundleId: String) {
         val current = dao.getProfileOnce() ?: PlayerProfileEntity()
         dao.upsertProfile(current.copy(equippedBundleId = bundleId))
+        syncCloudProfileIfSignedIn()
     }
 
     suspend fun equipWeapon(weaponId: String) {
         val current = dao.getProfileOnce() ?: PlayerProfileEntity()
         dao.upsertProfile(current.copy(equippedWeaponId = weaponId))
+        syncCloudProfileIfSignedIn()
     }
 
     suspend fun updateNickname(name: String) {
         val clean = name.trim().take(16).ifEmpty { "MAX_HERO" }
         val current = dao.getProfileOnce() ?: PlayerProfileEntity()
         dao.upsertProfile(current.copy(nickname = clean))
+        syncCloudProfileIfSignedIn()
     }
 
     suspend fun toggleSound() {
         val current = dao.getProfileOnce() ?: PlayerProfileEntity()
         dao.upsertProfile(current.copy(soundEnabled = !current.soundEnabled))
+        syncCloudProfileIfSignedIn()
     }
 
     suspend fun signInAsGuest(nicknameInput: String? = null) {
         val current = dao.getProfileOnce() ?: PlayerProfileEntity()
-        val resolvedName = nicknameInput?.trim()?.take(16)?.ifEmpty { null } ?: current.nickname
-        dao.upsertProfile(
-            current.copy(
-                nickname = resolvedName,
-                isSignedIn = true,
-                authProvider = "GUEST"
+        val wasGoogleAccount = current.authProvider == "GOOGLE"
+        val resolvedName = nicknameInput?.trim()?.take(16)?.ifEmpty { null }
+            ?: if (wasGoogleAccount) "MAX_HERO" else current.nickname
+
+        if (wasGoogleAccount) {
+            dao.clearUnlockedItems()
+            dao.clearMatchHistory()
+            dao.clearMissions()
+            dao.upsertProfile(
+                PlayerProfileEntity(
+                    id = 1,
+                    nickname = resolvedName,
+                    isSignedIn = true,
+                    authProvider = "GUEST",
+                    accountEmail = ""
+                )
             )
+            insertStarterUnlockedItems()
+            GameCatalog.missions.forEach { def ->
+                dao.upsertMission(MissionProgressEntity(def.id, progress = 0, target = def.target, claimed = false))
+            }
+        } else {
+            dao.upsertProfile(
+                current.copy(
+                    nickname = resolvedName,
+                    isSignedIn = true,
+                    authProvider = "GUEST",
+                    accountEmail = ""
+                )
+            )
+        }
+    }
+
+    suspend fun syncOrRestoreGoogleAccount(email: String, displayName: String?): Result<String> {
+        val sync = cloudSync
+            ?: return Result.failure(IllegalStateException("Cloud sync is unavailable"))
+        if (!sync.isGoogleSignedIn()) {
+            return Result.failure(IllegalStateException("Google authentication required"))
+        }
+
+        val fallbackNick = displayName?.trim()?.take(16)?.ifEmpty { null }
+            ?: email.substringBefore('@').take(16).ifEmpty { "MAX_HERO" }
+
+        val fetchResult = sync.fetchAccountForCurrentUser(
+            emailFallback = email,
+            nicknameFallback = fallbackNick
+        )
+
+        return fetchResult.fold(
+            onSuccess = { restored ->
+                if (restored != null) {
+                    dao.clearUnlockedItems()
+                    dao.clearMatchHistory()
+                    dao.clearMissions()
+
+                    val restoredEmail = restored.profile.accountEmail.ifBlank { email }
+                    dao.upsertProfile(
+                        restored.profile.copy(
+                            id = 1,
+                            isSignedIn = true,
+                            authProvider = "GOOGLE",
+                            accountEmail = restoredEmail
+                        )
+                    )
+                    insertStarterUnlockedItems()
+                    restored.unlockedItemIds.forEach { itemId ->
+                        dao.insertUnlockedItem(UnlockedItemEntity(itemId, categoryForItemId(itemId)))
+                    }
+                    restored.matches.forEach { match ->
+                        dao.insertMatchHistory(match)
+                    }
+                    val restoredMissionMap = restored.missions.associateBy { it.missionId }
+                    GameCatalog.missions.forEach { def ->
+                        val mission = restoredMissionMap[def.id]
+                            ?: MissionProgressEntity(def.id, progress = 0, target = def.target, claimed = false)
+                        dao.upsertMission(mission)
+                    }
+                    Result.success("Welcome back, ${restored.profile.nickname}! Account synced from $restoredEmail.")
+                } else {
+                    val starterProfile = PlayerProfileEntity(
+                        id = 1,
+                        nickname = fallbackNick,
+                        isSignedIn = true,
+                        authProvider = "GOOGLE",
+                        accountEmail = email
+                    )
+                    dao.clearUnlockedItems()
+                    dao.clearMatchHistory()
+                    dao.clearMissions()
+                    dao.upsertProfile(starterProfile)
+                    insertStarterUnlockedItems()
+                    val defaultMissions = GameCatalog.missions.map { def ->
+                        MissionProgressEntity(def.id, progress = 0, target = def.target, claimed = false)
+                    }
+                    defaultMissions.forEach { dao.upsertMission(it) }
+
+                    val unlockedIds = dao.getUnlockedItemsOnce().map { it.itemId }.toSet()
+                    sync.createInitialAccount(starterProfile, unlockedIds, defaultMissions)
+                        .fold(
+                            onSuccess = { Result.success("Google account connected: $email") },
+                            onFailure = { err -> Result.failure(err) }
+                        )
+                }
+            },
+            onFailure = { err -> Result.failure(err) }
         )
     }
 
@@ -109,6 +240,7 @@ class GameRepository(private val dao: GameDao) {
                 lastDailyClaimDay = today
             )
         )
+        syncCloudProfileIfSignedIn()
         return true to "+800 Gold daily check-in reward claimed!"
     }
 
@@ -123,6 +255,7 @@ class GameRepository(private val dao: GameDao) {
                 monthlyMemberActive = current.monthlyMemberActive || pkg.id == "mem_monthly"
             )
         )
+        syncCloudProfileIfSignedIn()
         return true to "Top-Up Successful! +$addedDiamonds Diamonds added via $paymentMethod."
     }
 
@@ -142,6 +275,7 @@ class GameRepository(private val dao: GameDao) {
         if (reward.bonusGold > 0) {
             dao.upsertProfile(current.copy(gold = current.gold + reward.bonusGold))
         }
+        syncCloudProfileIfSignedIn()
         return true to "Claimed Top-Up Reward: ${reward.title}!"
     }
 
@@ -161,6 +295,7 @@ class GameRepository(private val dao: GameDao) {
             dao.upsertProfile(current.copy(gold = current.gold - cost, equippedCharacterId = character.id))
         }
         dao.insertUnlockedItem(UnlockedItemEntity(character.id, "CHARACTER"))
+        syncCloudProfileIfSignedIn()
         return true to "Recruited & Equipped ${character.name}!"
     }
 
@@ -180,6 +315,7 @@ class GameRepository(private val dao: GameDao) {
             dao.upsertProfile(current.copy(gold = current.gold - cost, equippedBundleId = bundle.id))
         }
         dao.insertUnlockedItem(UnlockedItemEntity(bundle.id, "BUNDLE"))
+        syncCloudProfileIfSignedIn()
         return true to "Unlocked & Equipped ${bundle.name}!"
     }
 
@@ -199,6 +335,7 @@ class GameRepository(private val dao: GameDao) {
             dao.upsertProfile(current.copy(gold = current.gold - cost, equippedWeaponId = weapon.id))
         }
         dao.insertUnlockedItem(UnlockedItemEntity(weapon.id, "WEAPON"))
+        syncCloudProfileIfSignedIn()
         return true to "Unlocked & Equipped ${weapon.name}!"
     }
 
@@ -284,6 +421,7 @@ class GameRepository(private val dao: GameDao) {
         )
 
         incrementMission("m_spin_royale", count)
+        syncCloudProfileIfSignedIn()
 
         return Result.success(
             SpinOutcome(
@@ -391,15 +529,25 @@ class GameRepository(private val dao: GameDao) {
             rankDelta = rankDelta
         )
         dao.insertMatchHistory(entry)
+        val sync = cloudSync
+        val updatedProfile = dao.getProfileOnce()
+        if (sync != null && sync.isGoogleSignedIn() && updatedProfile?.authProvider == "GOOGLE") {
+            sync.syncMatchRecord(entry)
+            syncCloudProfileIfSignedIn()
+        }
         return entry
     }
 
     private suspend fun incrementMission(missionId: String, amount: Int) {
         val current = dao.getMissionsOnce().firstOrNull { it.missionId == missionId } ?: return
         if (!current.claimed) {
-            dao.upsertMission(
-                current.copy(progress = (current.progress + amount).coerceAtMost(current.target))
-            )
+            val updated = current.copy(progress = (current.progress + amount).coerceAtMost(current.target))
+            dao.upsertMission(updated)
+            val sync = cloudSync
+            val profile = dao.getProfileOnce()
+            if (sync != null && sync.isGoogleSignedIn() && profile?.authProvider == "GOOGLE") {
+                sync.syncMission(updated)
+            }
         }
     }
 
@@ -416,7 +564,13 @@ class GameRepository(private val dao: GameDao) {
                 diamonds = profile.diamonds + def.rewardDiamonds
             )
         )
-        dao.upsertMission(current.copy(claimed = true))
+        val claimedMission = current.copy(claimed = true)
+        dao.upsertMission(claimedMission)
+        val sync = cloudSync
+        if (sync != null && sync.isGoogleSignedIn() && profile.authProvider == "GOOGLE") {
+            sync.syncMission(claimedMission)
+            syncCloudProfileIfSignedIn()
+        }
         val msg = if (def.rewardDiamonds > 0) {
             "+${def.rewardGold} Gold & +${def.rewardDiamonds} Diamonds!"
         } else {

@@ -25,10 +25,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Map
@@ -175,7 +177,7 @@ fun MatchScreen(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val cx = size.width / 2f
             val cy = size.height / 2f
-            if (hud.dropState == DropState.LANDED) {
+            if (hud.dropState == DropState.LANDED && hud.inVehicleName == null) {
                 val gap = if (hud.isScoped) 7f else if (isFiringUi) 18f else 11f
                 val len = if (hud.isScoped) 13f else 9f
                 val retColor = if (hud.hitMarkerActive) BooyahCrimson else Color.White.copy(alpha = 0.90f)
@@ -246,18 +248,24 @@ fun MatchScreen(
                             val sx = size.width / engine.worldWidth
                             val sy = size.height / engine.worldHeight
 
-                            // Island terrain & cross roads
+                            // Island terrain & road network
                             drawRect(Color(0xFF284733), size = size)
                             if (mode == GameModeType.BR_RANKED) {
                                 drawRect(
                                     Color(0xFF475161),
                                     Offset(engine.worldWidth * 0.46f * sx, 0f),
-                                    Size(size.width * 0.07f, size.height)
+                                    Size(size.width * 0.06f, size.height)
                                 )
                                 drawRect(
                                     Color(0xFF475161),
                                     Offset(0f, engine.worldHeight * 0.46f * sy),
-                                    Size(size.width, size.height * 0.07f)
+                                    Size(size.width, size.height * 0.06f)
+                                )
+                                drawRect(
+                                    color = Color(0xFF475161),
+                                    topLeft = Offset(size.width * 0.19f, size.height * 0.18f),
+                                    size = Size(size.width * 0.62f, size.height * 0.62f),
+                                    style = Stroke(width = 2.5f)
                                 )
                             }
 
@@ -270,6 +278,15 @@ fun MatchScreen(
                                         size = Size((ob.w * sx).coerceAtLeast(3f), (ob.h * sy).coerceAtLeast(3f))
                                     )
                                 }
+                            }
+
+                            // Vehicles
+                            engine.vehicles.filter { !it.destroyed }.forEach { v ->
+                                drawRect(
+                                    color = DiamondCyan,
+                                    topLeft = Offset(v.x * sx - 2.2f, v.y * sy - 2.2f),
+                                    size = Size(4.4f, 4.4f)
+                                )
                             }
 
                             // Current & Next Safe Zone
@@ -499,10 +516,18 @@ fun MatchScreen(
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             if (hud.dropState != DropState.IN_PLANE) {
-                // Left: Virtual Movement / Parachute Steering Joystick
+                // Left: Virtual Movement / Parachute / Vehicle Steering Joystick
                 VirtualJoystickPad(
-                    label = if (hud.dropState == DropState.PARACHUTING) "GLIDE" else "MOVE",
-                    accent = if (hud.dropState == DropState.PARACHUTING) GoldCoin else DiamondCyan,
+                    label = when {
+                        hud.inVehicleName != null -> "DRIVE"
+                        hud.dropState == DropState.PARACHUTING -> "GLIDE"
+                        else -> "MOVE"
+                    },
+                    accent = when {
+                        hud.inVehicleName != null -> SquadEmerald
+                        hud.dropState == DropState.PARACHUTING -> GoldCoin
+                        else -> DiamondCyan
+                    },
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .size(116.dp)
@@ -529,61 +554,100 @@ fun MatchScreen(
                 }
             }
 
-            // Center: HP / Armor / Weapon Ammo Bar
+            // Center: HP / Armor / Weapon Ammo OR Vehicle Telemetry Bar
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = NightNavy.copy(alpha = 0.84f),
-                border = BorderStroke(1.dp, BorderGlow),
+                border = BorderStroke(1.dp, if (hud.inVehicleName != null) SquadEmerald else BorderGlow),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .width(210.dp)
+                    .width(220.dp)
                     .padding(bottom = 2.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = hud.weaponName,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = if (hud.hasWeapon) GoldCoin else FlameOrange,
-                            maxLines = 1
+                    val activeVehicleName = hud.inVehicleName
+                    if (activeVehicleName != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = activeVehicleName,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = SquadEmerald,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "${hud.inVehicleSpeedKmh} KM/H",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = GoldCoin,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { (hud.inVehicleHp.toFloat() / hud.inVehicleMaxHp.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) },
+                            color = FlameOrange,
+                            trackColor = CardSlate,
+                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape)
+                        )
+                        LinearProgressIndicator(
+                            progress = { (hud.hp.toFloat() / hud.maxHp.toFloat()).coerceIn(0f, 1f) },
+                            color = SquadEmerald,
+                            trackColor = CardSlate,
+                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape)
                         )
                         Text(
-                            text = when {
-                                !hud.hasWeapon -> "LOOT"
-                                hud.isReloading -> "RELOAD..."
-                                else -> "${hud.ammo}/${hud.magSize}"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = DiamondCyan
+                            text = "CAR ${hud.inVehicleHp}/${hud.inVehicleMaxHp} • HP ${hud.hp}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = TextPrimary
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = hud.weaponName,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = if (hud.hasWeapon) GoldCoin else FlameOrange,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = when {
+                                    !hud.hasWeapon -> "LOOT"
+                                    hud.isReloading -> "RELOAD..."
+                                    else -> "${hud.ammo}/${hud.magSize}"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = DiamondCyan
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { (hud.armor / 100f).coerceIn(0f, 1f) },
+                            color = DiamondCyan,
+                            trackColor = CardSlate,
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
+                        )
+                        LinearProgressIndicator(
+                            progress = { (hud.hp.toFloat() / hud.maxHp.toFloat()).coerceIn(0f, 1f) },
+                            color = if (hud.hp > 40) SquadEmerald else BooyahCrimson,
+                            trackColor = CardSlate,
+                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)
+                        )
+                        Text(
+                            text = "HP ${hud.hp}/${hud.maxHp} • ARMOR ${hud.armor}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = TextPrimary
                         )
                     }
-                    LinearProgressIndicator(
-                        progress = { (hud.armor / 100f).coerceIn(0f, 1f) },
-                        color = DiamondCyan,
-                        trackColor = CardSlate,
-                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
-                    )
-                    LinearProgressIndicator(
-                        progress = { (hud.hp.toFloat() / hud.maxHp.toFloat()).coerceIn(0f, 1f) },
-                        color = if (hud.hp > 40) SquadEmerald else BooyahCrimson,
-                        trackColor = CardSlate,
-                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)
-                    )
-                    Text(
-                        text = "HP ${hud.hp}/${hud.maxHp} • ARMOR ${hud.armor}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        color = TextPrimary
-                    )
                 }
             }
 
-            // Right: Either Big Plane EJECT Button OR Combat Controls
+            // Right: Plane EJECT OR Driving Controls OR On-Foot Combat Controls
             if (hud.dropState == DropState.IN_PLANE) {
                 Button(
                     onClick = { controller.enqueue { engine.ejectFromPlane() } },
@@ -599,6 +663,41 @@ fun MatchScreen(
                         Text("EJECT", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
                     }
                 }
+            } else if (hud.dropState == DropState.LANDED && hud.inVehicleName != null) {
+                Row(
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Button(
+                        onClick = { controller.enqueue { engine.toggleVehicleDrive() } },
+                        colors = ButtonDefaults.buttonColors(containerColor = TacticalSlate.copy(alpha = 0.92f), contentColor = TextPrimary),
+                        border = BorderStroke(1.5.dp, BooyahCrimson),
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .testTag("vehicle_exit_button")
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Exit Vehicle", tint = BooyahCrimson, modifier = Modifier.size(22.dp))
+                            Text("EXIT", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = TextPrimary)
+                        }
+                    }
+
+                    Button(
+                        onClick = { controller.enqueue { engine.boostVehicle() } },
+                        colors = ButtonDefaults.buttonColors(containerColor = FlameOrange, contentColor = NightNavy),
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .size(84.dp)
+                            .testTag("vehicle_boost_button")
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Filled.Bolt, contentDescription = "Nitro Boost", modifier = Modifier.size(28.dp))
+                            Text("TURBO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
             } else if (hud.dropState == DropState.LANDED) {
                 Row(
                     modifier = Modifier.align(Alignment.BottomEnd),
@@ -609,6 +708,21 @@ fun MatchScreen(
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
+                        if (hud.nearbyVehicleName != null) {
+                            Button(
+                                onClick = { controller.enqueue { engine.toggleVehicleDrive() } },
+                                colors = ButtonDefaults.buttonColors(containerColor = SquadEmerald, contentColor = NightNavy),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .height(42.dp)
+                                    .testTag("vehicle_drive_button")
+                            ) {
+                                Icon(Icons.Filled.DirectionsCar, contentDescription = "Drive Vehicle", modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("DRIVE ${hud.nearbyVehicleName}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             ActionUtilityButton(
                                 label = if (hud.skillCooldownSec > 0) "${hud.skillCooldownSec}s" else "SKILL",
@@ -1015,17 +1129,23 @@ private fun BermudaFullMapOverlay(
                         cornerRadius = CornerRadius(10f, 10f)
                     )
 
-                    // Highways
+                    // Highways & Perimeter Loop Road
                     if (engine.mode == GameModeType.BR_RANKED) {
                         drawRect(
                             color = Color(0xFF424B59),
                             topLeft = Offset(pad + engine.worldWidth * 0.46f * sx, pad),
-                            size = Size(mapW * 0.065f, mapH)
+                            size = Size(mapW * 0.055f, mapH)
                         )
                         drawRect(
                             color = Color(0xFF424B59),
                             topLeft = Offset(pad, pad + engine.worldHeight * 0.46f * sy),
-                            size = Size(mapW, mapH * 0.065f)
+                            size = Size(mapW, mapH * 0.055f)
+                        )
+                        drawRect(
+                            color = Color(0xFF4B5565),
+                            topLeft = Offset(pad + mapW * 0.19f, pad + mapH * 0.18f),
+                            size = Size(mapW * 0.62f, mapH * 0.62f),
+                            style = Stroke(width = 7f)
                         )
                     }
 
@@ -1044,6 +1164,15 @@ private fun BermudaFullMapOverlay(
                                 center = Offset(pad + (ob.x + ob.w / 2f) * sx, pad + (ob.y + ob.h / 2f) * sy)
                             )
                         }
+                    }
+
+                    // Drivable Vehicles on Full Map
+                    engine.vehicles.filter { !it.destroyed }.forEach { v ->
+                        drawRect(
+                            color = DiamondCyan,
+                            topLeft = Offset(pad + v.x * sx - 5f, pad + v.y * sy - 5f),
+                            size = Size(10f, 10f)
+                        )
                     }
 
                     // Current Safe Zone + Next Safe Zone
@@ -1065,7 +1194,7 @@ private fun BermudaFullMapOverlay(
                     // Named Free Fire POI Labels (PEAK, CLOCK TOWER, BIMA SAKTI, etc.)
                     val labelPaint = android.graphics.Paint().apply {
                         color = android.graphics.Color.WHITE
-                        textSize = 23f
+                        textSize = 21f
                         isFakeBoldText = true
                         textAlign = android.graphics.Paint.Align.CENTER
                         setShadowLayer(4f, 0f, 1.5f, android.graphics.Color.BLACK)
@@ -1156,6 +1285,7 @@ private fun BermudaFullMapOverlay(
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("• Cyan Ring = Active Safe Zone", style = MaterialTheme.typography.labelSmall, color = DiamondCyan)
+                        Text("• Cyan Squares = Drivable Vehicles", style = MaterialTheme.typography.labelSmall, color = DiamondCyan)
                         Text("• Dashed White Ring = Next Safe Zone", style = MaterialTheme.typography.labelSmall, color = TextPrimary)
                         Text("• Gold Arrow = Your 3D Position & Facing", style = MaterialTheme.typography.labelSmall, color = GoldCoin)
                         Text("• Gold Pin = Custom 3D Waypoint Beam", style = MaterialTheme.typography.labelSmall, color = FlameOrange)

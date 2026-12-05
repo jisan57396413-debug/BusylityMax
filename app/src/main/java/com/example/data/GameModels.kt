@@ -35,7 +35,8 @@ data class PlayerProfileEntity(
     val weeklyMemberActive: Boolean = false,
     val monthlyMemberActive: Boolean = false,
     val isSignedIn: Boolean = false,
-    val authProvider: String = "GUEST"
+    val authProvider: String = "GUEST",
+    val accountEmail: String = ""
 )
 
 @Entity(tableName = "unlocked_items")

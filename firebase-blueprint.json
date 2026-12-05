@@ -1,0 +1,95 @@
+{
+  "entities": {
+    "UserGameProfile": {
+      "title": "UserGameProfile",
+      "description": "Cloud-synced Free Fire style player profile, currencies, rank, and unlocked item IDs for Busylity Max.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this profile" },
+        "email": { "type": "string", "description": "Player Google email address (private to owner)" },
+        "nickname": { "type": "string", "description": "In-game survivor display name (1-16 chars)" },
+        "level": { "type": "integer", "description": "Player account level >= 1" },
+        "xp": { "type": "integer", "description": "Current level XP >= 0" },
+        "gold": { "type": "integer", "description": "Gold coins >= 0" },
+        "diamonds": { "type": "integer", "description": "Diamonds >= 0" },
+        "brRankPoints": { "type": "integer", "description": "BR Ranked rating points >= 0" },
+        "csRankStars": { "type": "integer", "description": "CS Ranked stars >= 0" },
+        "totalKills": { "type": "integer", "description": "Career eliminations >= 0" },
+        "totalBooyahs": { "type": "integer", "description": "Career victories >= 0" },
+        "totalMatches": { "type": "integer", "description": "Career matches played >= 0" },
+        "equippedCharacterId": { "type": "string", "description": "Active character ID" },
+        "equippedBundleId": { "type": "string", "description": "Active bundle ID" },
+        "equippedWeaponId": { "type": "string", "description": "Active weapon skin ID" },
+        "selectedMode": { "type": "string", "description": "Last selected GameModeType name" },
+        "selectedSquadSize": { "type": "string", "description": "SOLO, DUO, or SQUAD" },
+        "luckPoints": { "type": "integer", "description": "Luck Royale pity points (0-99)" },
+        "lastDailyClaimDay": { "type": "integer", "description": "Last UTC day index daily reward was claimed" },
+        "soundEnabled": { "type": "boolean", "description": "Sound toggle state" },
+        "topUpDiamondsTotal": { "type": "integer", "description": "Cumulative Diamonds topped up >= 0" },
+        "weeklyMemberActive": { "type": "boolean", "description": "Weekly Membership active flag" },
+        "monthlyMemberActive": { "type": "boolean", "description": "Monthly Membership active flag" },
+        "unlockedItemIds": { "type": "array", "description": "Bounded list of unlocked character/bundle/weapon/milestone IDs" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of profile creation (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update (FieldValue.serverTimestamp())" }
+      },
+      "required": [
+        "userId", "email", "nickname", "level", "xp", "gold", "diamonds",
+        "brRankPoints", "csRankStars", "totalKills", "totalBooyahs", "totalMatches",
+        "equippedCharacterId", "equippedBundleId", "equippedWeaponId",
+        "selectedMode", "selectedSquadSize", "luckPoints", "lastDailyClaimDay",
+        "soundEnabled", "topUpDiamondsTotal", "weeklyMemberActive", "monthlyMemberActive",
+        "unlockedItemIds", "createdAt", "updatedAt"
+      ]
+    },
+    "CloudMatchHistory": {
+      "title": "CloudMatchHistory",
+      "description": "Immutable match summary log under a signed-in user's account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this match log" },
+        "mode": { "type": "string", "description": "GameModeType name" },
+        "placement": { "type": "integer", "description": "Final placement >= 1" },
+        "totalTeams": { "type": "integer", "description": "Total squads/combatants >= 1" },
+        "kills": { "type": "integer", "description": "Eliminations >= 0" },
+        "damage": { "type": "integer", "description": "Damage dealt >= 0" },
+        "goldEarned": { "type": "integer", "description": "Gold earned >= 0" },
+        "diamondsEarned": { "type": "integer", "description": "Diamonds earned >= 0" },
+        "rankDelta": { "type": "integer", "description": "Rank point or star change" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of match completion" }
+      },
+      "required": [
+        "userId", "mode", "placement", "totalTeams", "kills",
+        "damage", "goldEarned", "diamondsEarned", "rankDelta", "createdAt"
+      ]
+    },
+    "CloudMissionProgress": {
+      "title": "CloudMissionProgress",
+      "description": "Per-user mission progress & claim state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this mission record" },
+        "missionId": { "type": "string", "description": "Mission ID" },
+        "progress": { "type": "integer", "description": "Current progress >= 0" },
+        "target": { "type": "integer", "description": "Target count >= 1" },
+        "claimed": { "type": "boolean", "description": "Whether mission reward is claimed" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update" }
+      },
+      "required": ["userId", "missionId", "progress", "target", "claimed", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserGameProfile" },
+      "description": "Private player account state synced across sessions for a Google-authenticated user."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/CloudMatchHistory" },
+      "description": "User-scoped match history subcollection."
+    },
+    "/users/{userId}/missions/{missionId}": {
+      "schema": { "$ref": "#/entities/CloudMissionProgress" },
+      "description": "User-scoped daily mission progress subcollection."
+    }
+  }
+}

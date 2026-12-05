@@ -833,6 +833,28 @@ fun LobbyScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val isGoogle = profile.authProvider == "GOOGLE"
+                    Surface(
+                        color = CardSlate,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isGoogle) SquadEmerald.copy(alpha = 0.7f) else BorderGlow
+                        )
+                    ) {
+                        Text(
+                            text = if (isGoogle && profile.accountEmail.isNotBlank()) {
+                                "GOOGLE SYNCED • ${profile.accountEmail}"
+                            } else {
+                                "GUEST MODE • Saved locally on device"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isGoogle) SquadEmerald else TextSecondary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
                     OutlinedTextField(
                         value = nameDraft,
                         onValueChange = { nameDraft = it },

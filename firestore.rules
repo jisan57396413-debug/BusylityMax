@@ -1,0 +1,177 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.email is string && data.email.size() <= 200 &&
+             data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 16 &&
+             data.level is int && data.level >= 1 && data.level <= 999 &&
+             data.xp is int && data.xp >= 0 &&
+             data.gold is int && data.gold >= 0 &&
+             data.diamonds is int && data.diamonds >= 0 &&
+             data.brRankPoints is int && data.brRankPoints >= 0 &&
+             data.csRankStars is int && data.csRankStars >= 0 &&
+             data.totalKills is int && data.totalKills >= 0 &&
+             data.totalBooyahs is int && data.totalBooyahs >= 0 &&
+             data.totalMatches is int && data.totalMatches >= 0 &&
+             data.equippedCharacterId is string && data.equippedCharacterId.size() >= 1 && data.equippedCharacterId.size() <= 64 &&
+             data.equippedBundleId is string && data.equippedBundleId.size() >= 1 && data.equippedBundleId.size() <= 64 &&
+             data.equippedWeaponId is string && data.equippedWeaponId.size() >= 1 && data.equippedWeaponId.size() <= 64 &&
+             data.selectedMode is string && data.selectedMode.size() >= 1 && data.selectedMode.size() <= 32 &&
+             data.selectedSquadSize is string && data.selectedSquadSize.size() >= 1 && data.selectedSquadSize.size() <= 16 &&
+             data.luckPoints is int && data.luckPoints >= 0 && data.luckPoints <= 99 &&
+             data.lastDailyClaimDay is int && data.lastDailyClaimDay >= 0 &&
+             data.soundEnabled is bool &&
+             data.topUpDiamondsTotal is int && data.topUpDiamondsTotal >= 0 &&
+             data.weeklyMemberActive is bool &&
+             data.monthlyMemberActive is bool &&
+             data.unlockedItemIds is list && data.unlockedItemIds.size() <= 200 &&
+             (data.unlockedItemIds.size() == 0 || data.unlockedItemIds[0] is string);
+    }
+
+    function isValidMatchRecord(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.mode is string && data.mode.size() >= 1 && data.mode.size() <= 32 &&
+             data.placement is int && data.placement >= 1 &&
+             data.totalTeams is int && data.totalTeams >= 1 &&
+             data.kills is int && data.kills >= 0 &&
+             data.damage is int && data.damage >= 0 &&
+             data.goldEarned is int && data.goldEarned >= 0 &&
+             data.diamondsEarned is int && data.diamondsEarned >= 0 &&
+             data.rankDelta is int;
+    }
+
+    function isValidMissionProgress(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.missionId is string && data.missionId.size() >= 1 && data.missionId.size() <= 64 &&
+             data.progress is int && data.progress >= 0 &&
+             data.target is int && data.target >= 1 &&
+             data.claimed is bool;
+    }
+
+    // 1. Private User Profile Document
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'email', 'nickname', 'level', 'xp', 'gold', 'diamonds',
+                         'brRankPoints', 'csRankStars', 'totalKills', 'totalBooyahs', 'totalMatches',
+                         'equippedCharacterId', 'equippedBundleId', 'equippedWeaponId',
+                         'selectedMode', 'selectedSquadSize', 'luckPoints', 'lastDailyClaimDay',
+                         'soundEnabled', 'topUpDiamondsTotal', 'weeklyMemberActive', 'monthlyMemberActive',
+                         'unlockedItemIds', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'email', 'nickname', 'level', 'xp', 'gold', 'diamonds',
+                         'brRankPoints', 'csRankStars', 'totalKills', 'totalBooyahs', 'totalMatches',
+                         'equippedCharacterId', 'equippedBundleId', 'equippedWeaponId',
+                         'selectedMode', 'selectedSquadSize', 'luckPoints', 'lastDailyClaimDay',
+                         'soundEnabled', 'topUpDiamondsTotal', 'weeklyMemberActive', 'monthlyMemberActive',
+                         'unlockedItemIds', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'email', 'nickname', 'level', 'xp', 'gold', 'diamonds',
+                         'brRankPoints', 'csRankStars', 'totalKills', 'totalBooyahs', 'totalMatches',
+                         'equippedCharacterId', 'equippedBundleId', 'equippedWeaponId',
+                         'selectedMode', 'selectedSquadSize', 'luckPoints', 'lastDailyClaimDay',
+                         'soundEnabled', 'topUpDiamondsTotal', 'weeklyMemberActive', 'monthlyMemberActive',
+                         'unlockedItemIds', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. Match History Subcollection
+      match /matches/{matchId} {
+        allow get: if isOwner(userId) && isValidId(matchId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(matchId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'mode', 'placement', 'totalTeams', 'kills',
+                           'damage', 'goldEarned', 'diamondsEarned', 'rankDelta', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'mode', 'placement', 'totalTeams', 'kills',
+                           'damage', 'goldEarned', 'diamondsEarned', 'rankDelta', 'createdAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidMatchRecord(incoming());
+
+        allow update, delete: if false;
+      }
+
+      // 3. Mission Progress Subcollection
+      match /missions/{missionId} {
+        allow get: if isOwner(userId) && isValidId(missionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(missionId) &&
+                         incoming().missionId == missionId &&
+                         incoming().keys().hasAll([
+                           'userId', 'missionId', 'progress', 'target', 'claimed', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'missionId', 'progress', 'target', 'claimed', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidMissionProgress(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(missionId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().missionId == existing().missionId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidMissionProgress(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'progress', 'target', 'claimed', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(missionId);
+      }
+    }
+  }
+}
