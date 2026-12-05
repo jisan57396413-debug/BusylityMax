@@ -57,8 +57,9 @@ class BattleEconomyUnitTest {
     }
 
     @Test
-    fun catalogHasTwelveCharactersAndLuckRoyalePools() {
-        assertEquals(12, GameCatalog.characters.size)
+    fun catalogHasCharactersAndLuckRoyalePools() {
+        assertEquals(13, GameCatalog.characters.size)
+        assertTrue(GameCatalog.characters.any { it.id == "char_spiderman" })
         val diamondBundles = GameCatalog.poolForTab(RoyaleTab.DIAMOND_ROYALE).mapNotNull { it.bundleId }
         val goldBundles = GameCatalog.poolForTab(RoyaleTab.GOLD_ROYALE).mapNotNull { it.bundleId }
         val weaponSkins = GameCatalog.poolForTab(RoyaleTab.WEAPON_ROYALE).mapNotNull { it.weaponId }

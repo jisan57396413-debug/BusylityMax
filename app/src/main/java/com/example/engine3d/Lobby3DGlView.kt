@@ -10,12 +10,16 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.CharacterBundle
 import com.example.data.CharacterHairStyle
 import com.example.data.GameCharacter
@@ -36,6 +40,8 @@ fun Lobby3DStage(
     modifier: Modifier = Modifier
 ) {
     var rotationDeg by remember { mutableFloatStateOf(22f) }
+    var glViewRef by remember { mutableStateOf<GLSurfaceView?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val renderer = remember { Lobby3DRenderer() }
 
@@ -53,18 +59,40 @@ fun Lobby3DStage(
         renderer.userYawDeg = rotationDeg
     }
 
+    DisposableEffect(lifecycleOwner, glViewRef) {
+        val view = glViewRef
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> view?.onResume()
+                Lifecycle.Event.ON_PAUSE -> view?.onPause()
+                else -> Unit
+            }
+        }
+        if (view != null) {
+            lifecycleOwner.lifecycle.addObserver(observer)
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                view.onResume()
+            }
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            view?.onPause()
+        }
+    }
+
     AndroidView(
         factory = { ctx: Context ->
             GLSurfaceView(ctx).apply {
                 setEGLContextClientVersion(2)
+                preserveEGLContextOnPause = true
                 setRenderer(renderer)
                 renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+                glViewRef = this
             }
         },
-        update = { view ->
+        update = {
             renderer.updateLoadout(character, bundle, weapon)
             renderer.userYawDeg = rotationDeg
-            view.onResume()
         },
         modifier = modifier.pointerInput(Unit) {
             detectDragGestures { change, dragAmount ->
@@ -73,10 +101,6 @@ fun Lobby3DStage(
             }
         }
     )
-
-    DisposableEffect(Unit) {
-        onDispose { }
-    }
 }
 
 private class Lobby3DRenderer : GLSurfaceView.Renderer {

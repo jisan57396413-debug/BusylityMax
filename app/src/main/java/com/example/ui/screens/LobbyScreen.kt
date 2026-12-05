@@ -72,9 +72,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -176,7 +176,7 @@ fun LobbyScreen(
     val todayEpoch = System.currentTimeMillis() / 86_400_000L
     val dailyAvailable = profile.lastDailyClaimDay < todayEpoch
 
-    val startPulse by rememberInfiniteTransition(label = "start_btn").animateFloat(
+    val startPulseState = rememberInfiniteTransition(label = "start_btn").animateFloat(
         initialValue = 1f,
         targetValue = 1.04f,
         animationSpec = infiniteRepeatable(
@@ -684,7 +684,11 @@ fun LobbyScreen(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     modifier = Modifier
                         .height(48.dp)
-                        .scale(startPulse)
+                        .graphicsLayer {
+                            val s = startPulseState.value
+                            scaleX = s
+                            scaleY = s
+                        }
                         .testTag("start_game_button")
                 ) {
                     Icon(

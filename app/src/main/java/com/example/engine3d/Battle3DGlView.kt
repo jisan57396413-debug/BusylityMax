@@ -4,11 +4,20 @@ import android.content.Context
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.GameModeType
 import com.example.game.BattleEngine
 import com.example.game.DropState
@@ -64,16 +73,45 @@ fun Battle3DViewport(
     onHudFrame: (MatchHudSnapshot, List<ProjectedHitLabel>) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val renderer = remember(controller) {
-        Battle3DRenderer(controller, onHudFrame)
+        Battle3DRenderer(controller) { hud, labels ->
+            mainHandler.post { onHudFrame(hud, labels) }
+        }
+    }
+    var glViewRef by remember { mutableStateOf<GLSurfaceView?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner, glViewRef) {
+        val view = glViewRef
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> view?.onResume()
+                Lifecycle.Event.ON_PAUSE -> view?.onPause()
+                else -> Unit
+            }
+        }
+        if (view != null) {
+            lifecycleOwner.lifecycle.addObserver(observer)
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                view.onResume()
+            }
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            mainHandler.removeCallbacksAndMessages(null)
+            view?.onPause()
+        }
     }
 
     AndroidView(
         factory = { ctx: Context ->
             GLSurfaceView(ctx).apply {
                 setEGLContextClientVersion(2)
+                preserveEGLContextOnPause = true
                 setRenderer(renderer)
                 renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+                glViewRef = this
             }
         },
         modifier = modifier

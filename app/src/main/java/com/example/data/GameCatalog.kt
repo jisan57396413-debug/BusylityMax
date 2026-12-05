@@ -34,6 +34,23 @@ object GameCatalog {
             unlockDiamondCost = null
         ),
         GameCharacter(
+            id = "char_spiderman",
+            name = "SPIDER-MAN",
+            codename = "WEB SLINGER",
+            role = "Agile Acrobat",
+            skillName = "Spider-Sense",
+            skillDesc = "Deploys a Web Barrier, restores +30 Armor & +25 HP, and boosts agility.",
+            rarity = ItemRarity.MYTHIC,
+            skinTone = Color(0xFFD61A28),
+            hairColor = Color(0xFF0E121B),
+            jacketColor = Color(0xFFD61A28),
+            accentColor = Color(0xFF1246A8),
+            hairStyle = CharacterHairStyle.SPIDER_MASK,
+            hasMask = true,
+            unlockGoldCost = null,
+            unlockDiamondCost = null
+        ),
+        GameCharacter(
             id = "char_rika",
             name = "RIKA",
             codename = "SWIFT FLASH",

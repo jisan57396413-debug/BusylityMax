@@ -271,6 +271,11 @@ fun RealisticCharacterCanvas(
         val h = size.height
         val cx = w / 2f
 
+        if (character.hairStyle == CharacterHairStyle.SPIDER_MASK) {
+            drawSpiderMan2D(w, h, cx, highlightCol)
+            return@Canvas
+        }
+
         // Ground contact shadow
         drawOval(
             brush = Brush.radialGradient(
@@ -677,7 +682,234 @@ fun RealisticCharacterCanvas(
                     strokeWidth = 4f
                 )
             }
+            CharacterHairStyle.SPIDER_MASK -> Unit
         }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSpiderMan2D(
+    w: Float,
+    h: Float,
+    cx: Float,
+    highlightCol: Color
+) {
+    val spiderRed = Color(0xFFD61A28)
+    val spiderDarkRed = Color(0xFF9C101B)
+    val spiderBlue = Color(0xFF103E92)
+    val webBlack = Color(0xFF0E121B)
+    val eyeWhite = Color(0xFFF8FBFF)
+
+    // Ground contact shadow
+    drawOval(
+        brush = Brush.radialGradient(
+            listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent),
+            center = Offset(cx, h * 0.93f),
+            radius = w * 0.28f
+        ),
+        topLeft = Offset(cx - w * 0.28f, h * 0.88f),
+        size = Size(w * 0.56f, h * 0.09f)
+    )
+
+    // Back-slung Tactical Rifle silhouette
+    rotate(degrees = -26f, pivot = Offset(cx, h * 0.42f)) {
+        drawRoundRect(
+            color = Color(0xFF1A202E),
+            topLeft = Offset(cx - w * 0.04f, h * 0.16f),
+            size = Size(w * 0.075f, h * 0.46f),
+            cornerRadius = CornerRadius(6f, 6f)
+        )
+        drawRoundRect(
+            color = highlightCol.copy(alpha = 0.85f),
+            topLeft = Offset(cx - w * 0.025f, h * 0.28f),
+            size = Size(w * 0.045f, h * 0.12f),
+            cornerRadius = CornerRadius(4f, 4f)
+        )
+    }
+
+    // Spider-Suit Legs (Blue thighs + Red boots with web cuffs)
+    listOf(-1f, 1f).forEach { dir ->
+        val lx = if (dir < 0) cx - w * 0.165f else cx + w * 0.035f
+        drawRoundRect(
+            brush = Brush.horizontalGradient(listOf(Color(0xFF0A2861), spiderBlue, Color(0xFF0A2861))),
+            topLeft = Offset(lx, h * 0.58f),
+            size = Size(w * 0.13f, h * 0.17f),
+            cornerRadius = CornerRadius(14f, 14f)
+        )
+        drawRoundRect(
+            brush = Brush.verticalGradient(listOf(spiderRed, spiderDarkRed)),
+            topLeft = Offset(lx - w * 0.005f, h * 0.72f),
+            size = Size(w * 0.14f, h * 0.19f),
+            cornerRadius = CornerRadius(12f, 12f)
+        )
+        drawLine(
+            color = webBlack,
+            start = Offset(lx, h * 0.75f),
+            end = Offset(lx + w * 0.13f, h * 0.75f),
+            strokeWidth = 3f
+        )
+        drawLine(
+            color = webBlack,
+            start = Offset(lx, h * 0.83f),
+            end = Offset(lx + w * 0.13f, h * 0.83f),
+            strokeWidth = 2.5f
+        )
+    }
+
+    // Red Spider Belt
+    drawRoundRect(
+        color = spiderRed,
+        topLeft = Offset(cx - w * 0.18f, h * 0.555f),
+        size = Size(w * 0.36f, h * 0.042f),
+        cornerRadius = CornerRadius(8f, 8f)
+    )
+    drawRoundRect(
+        color = webBlack,
+        topLeft = Offset(cx - w * 0.04f, h * 0.558f),
+        size = Size(w * 0.08f, h * 0.036f),
+        cornerRadius = CornerRadius(5f, 5f)
+    )
+
+    // Athletic Blue Base Torso + Crimson Spider-Man Chest Yoke
+    val torsoPath = Path().apply {
+        moveTo(cx - w * 0.22f, h * 0.32f)
+        lineTo(cx + w * 0.22f, h * 0.32f)
+        lineTo(cx + w * 0.17f, h * 0.56f)
+        lineTo(cx - w * 0.17f, h * 0.56f)
+        close()
+    }
+    drawPath(path = torsoPath, color = spiderBlue)
+
+    val redYoke = Path().apply {
+        moveTo(cx - w * 0.22f, h * 0.32f)
+        lineTo(cx + w * 0.22f, h * 0.32f)
+        lineTo(cx + w * 0.14f, h * 0.44f)
+        lineTo(cx + w * 0.075f, h * 0.56f)
+        lineTo(cx - w * 0.075f, h * 0.56f)
+        lineTo(cx - w * 0.14f, h * 0.44f)
+        close()
+    }
+    drawPath(
+        path = redYoke,
+        brush = Brush.verticalGradient(listOf(spiderRed, spiderDarkRed))
+    )
+
+    // Chest Webbing Grid
+    listOf(-0.07f, 0f, 0.07f).forEach { ox ->
+        drawLine(
+            color = webBlack.copy(alpha = 0.65f),
+            start = Offset(cx + w * ox * 0.7f, h * 0.32f),
+            end = Offset(cx + w * ox, h * 0.55f),
+            strokeWidth = 2f
+        )
+    }
+
+    // Iconic 8-Legged Black Spider Emblem on Chest
+    drawOval(
+        color = webBlack,
+        topLeft = Offset(cx - w * 0.028f, h * 0.395f),
+        size = Size(w * 0.056f, h * 0.068f)
+    )
+    listOf(-1f, 1f).forEach { dir ->
+        drawLine(webBlack, Offset(cx + dir * w * 0.02f, h * 0.415f), Offset(cx + dir * w * 0.075f, h * 0.370f), strokeWidth = 3f, cap = StrokeCap.Round)
+        drawLine(webBlack, Offset(cx + dir * w * 0.025f, h * 0.425f), Offset(cx + dir * w * 0.085f, h * 0.405f), strokeWidth = 3f, cap = StrokeCap.Round)
+        drawLine(webBlack, Offset(cx + dir * w * 0.025f, h * 0.435f), Offset(cx + dir * w * 0.085f, h * 0.460f), strokeWidth = 3f, cap = StrokeCap.Round)
+        drawLine(webBlack, Offset(cx + dir * w * 0.02f, h * 0.445f), Offset(cx + dir * w * 0.070f, h * 0.490f), strokeWidth = 3f, cap = StrokeCap.Round)
+    }
+
+    // Arms (Blue Upper + Red Gauntlets + Web-Shooters)
+    listOf(-1f, 1f).forEach { dir ->
+        val armX = if (dir < 0) cx - w * 0.29f else cx + w * 0.19f
+        drawRoundRect(
+            color = spiderBlue,
+            topLeft = Offset(armX, h * 0.325f),
+            size = Size(w * 0.10f, h * 0.14f),
+            cornerRadius = CornerRadius(16f, 16f)
+        )
+        drawCircle(color = spiderRed, radius = w * 0.055f, center = Offset(armX + w * 0.05f, h * 0.34f))
+        drawRoundRect(
+            color = spiderRed,
+            topLeft = Offset(armX + w * 0.005f, h * 0.445f),
+            size = Size(w * 0.09f, h * 0.14f),
+            cornerRadius = CornerRadius(12f, 12f)
+        )
+        // Wrist Web-Shooter Band
+        drawRoundRect(
+            color = webBlack,
+            topLeft = Offset(armX + w * 0.002f, h * 0.495f),
+            size = Size(w * 0.096f, h * 0.025f),
+            cornerRadius = CornerRadius(4f, 4f)
+        )
+    }
+
+    // Red Neck
+    drawRoundRect(
+        color = spiderDarkRed,
+        topLeft = Offset(cx - w * 0.055f, h * 0.255f),
+        size = Size(w * 0.11f, h * 0.085f),
+        cornerRadius = CornerRadius(8f, 8f)
+    )
+
+    // Full Crimson Spider-Man Mask Head
+    val headTop = h * 0.10f
+    val headW = w * 0.23f
+    val headH = h * 0.18f
+    val maskHead = Path().apply {
+        moveTo(cx - headW * 0.5f, headTop + headH * 0.30f)
+        quadraticTo(cx - headW * 0.52f, headTop, cx, headTop)
+        quadraticTo(cx + headW * 0.52f, headTop, cx + headW * 0.5f, headTop + headH * 0.30f)
+        lineTo(cx + headW * 0.43f, headTop + headH * 0.72f)
+        quadraticTo(cx, headTop + headH * 1.04f, cx, headTop + headH * 0.96f)
+        quadraticTo(cx, headTop + headH * 1.04f, cx - headW * 0.43f, headTop + headH * 0.72f)
+        close()
+    }
+    drawPath(
+        path = maskHead,
+        brush = Brush.radialGradient(
+            colors = listOf(spiderRed, spiderDarkRed),
+            center = Offset(cx - headW * 0.1f, headTop + headH * 0.4f),
+            radius = headW * 0.85f
+        )
+    )
+
+    // Radial Web Pattern across Mask
+    val webCenter = Offset(cx, headTop + headH * 0.52f)
+    listOf(-70f, -35f, 0f, 35f, 70f, 130f, -130f).forEach { deg ->
+        val r = Math.toRadians(deg.toDouble())
+        drawLine(
+            color = webBlack.copy(alpha = 0.55f),
+            start = webCenter,
+            end = Offset(
+                cx + kotlin.math.sin(r).toFloat() * headW * 0.46f,
+                webCenter.y - kotlin.math.cos(r).toFloat() * headH * 0.46f
+            ),
+            strokeWidth = 1.8f
+        )
+    }
+    drawCircle(
+        color = webBlack.copy(alpha = 0.45f),
+        radius = headW * 0.28f,
+        center = webCenter,
+        style = Stroke(width = 1.6f)
+    )
+
+    // Iconic Angular Thick-Black-Rimmed White Spider-Man Eyes!
+    val eyeY = headTop + headH * 0.47f
+    listOf(-1f, 1f).forEach { dir ->
+        val outerEye = Path().apply {
+            moveTo(cx + dir * headW * 0.09f, eyeY + headH * 0.04f)
+            lineTo(cx + dir * headW * 0.40f, eyeY - headH * 0.14f)
+            quadraticTo(cx + dir * headW * 0.44f, eyeY + headH * 0.06f, cx + dir * headW * 0.20f, eyeY + headH * 0.10f)
+            close()
+        }
+        drawPath(outerEye, color = webBlack)
+
+        val innerEye = Path().apply {
+            moveTo(cx + dir * headW * 0.13f, eyeY + headH * 0.03f)
+            lineTo(cx + dir * headW * 0.36f, eyeY - headH * 0.09f)
+            quadraticTo(cx + dir * headW * 0.38f, eyeY + headH * 0.04f, cx + dir * headW * 0.21f, eyeY + headH * 0.07f)
+            close()
+        }
+        drawPath(innerEye, color = eyeWhite)
     }
 }
 

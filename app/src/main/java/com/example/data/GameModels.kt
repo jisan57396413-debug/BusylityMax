@@ -23,7 +23,7 @@ data class PlayerProfileEntity(
     val totalKills: Int = 0,
     val totalBooyahs: Int = 0,
     val totalMatches: Int = 0,
-    val equippedCharacterId: String = "char_kairo",
+    val equippedCharacterId: String = "char_spiderman",
     val equippedBundleId: String = "bundle_rookie",
     val equippedWeaponId: String = "wpn_scar_titan",
     val selectedMode: String = GameModeType.BR_RANKED.name,
@@ -140,7 +140,7 @@ enum class RoyaleTab(
     )
 }
 
-enum class CharacterHairStyle { SPIKY, SLICK, PONYTAIL, HOODED, HELMET, MOHAWK }
+enum class CharacterHairStyle { SPIKY, SLICK, PONYTAIL, HOODED, HELMET, MOHAWK, SPIDER_MASK }
 
 data class GameCharacter(
     val id: String,

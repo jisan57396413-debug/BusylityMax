@@ -40,6 +40,25 @@ fun drawSculptedCharacter3D(
         return Triple(wx, baseY + ly * scaleY, wz)
     }
 
+    if (hairStyle == CharacterHairStyle.SPIDER_MASK) {
+        drawSpiderMan3D(
+            gl = gl,
+            vpMatrix = vpMatrix,
+            yawDeg = yawDeg,
+            scaleY = scaleY,
+            breathOffset = breathOffset,
+            legSwingDeg = legSwingDeg,
+            emotePose = emotePose,
+            hasWeapon = hasWeapon,
+            muzzleFlash = muzzleFlash,
+            weaponAccent = weaponAccent,
+            weaponId = weaponId,
+            weaponCategory = weaponCategory,
+            pos = ::pos
+        )
+        return
+    }
+
     val skinShadow = Color(
         red = (skinTone.red * 0.78f).coerceIn(0f, 1f),
         green = (skinTone.green * 0.74f).coerceIn(0f, 1f),
@@ -244,6 +263,7 @@ fun drawSculptedCharacter3D(
             val (qfx, qfy, qfz) = pos(-0.02f, 2.06f + breathOffset, 0.06f)
             gl.drawSphere(vpMatrix, qfx, qfy, qfz, rx = 0.11f, ry = 0.055f, rz = 0.105f, rotYDeg = yawDeg, color = hairColor)
         }
+        CharacterHairStyle.SPIDER_MASK -> Unit
     }
 }
 
@@ -384,5 +404,198 @@ private fun drawSculptedWeapon3D(
         val flashZ = barrelZ + barrelLen * 0.55f
         val (fx, fy, fz) = pos(0.14f, by + 0.018f, flashZ)
         gl.drawSphere(vpMatrix, fx, fy, fz, rx = 0.12f, ry = 0.12f, rz = 0.18f, rotYDeg = gunYaw, color = Color(0xFFFFD54F))
+    }
+}
+
+private fun drawSpiderMan3D(
+    gl: GlLitRendererHelper,
+    vpMatrix: FloatArray,
+    yawDeg: Float,
+    scaleY: Float,
+    breathOffset: Float,
+    legSwingDeg: Float,
+    emotePose: Boolean,
+    hasWeapon: Boolean,
+    muzzleFlash: Boolean,
+    weaponAccent: Color,
+    weaponId: String,
+    weaponCategory: String,
+    pos: (Float, Float, Float) -> Triple<Float, Float, Float>
+) {
+    val spiderRed = Color(0xFFD61A28)
+    val spiderDarkRed = Color(0xFF9C101B)
+    val spiderBlue = Color(0xFF103E92)
+    val webBlack = Color(0xFF0E121B)
+    val eyeWhite = Color(0xFFF8FBFF)
+    val webSilver = Color(0xFFD0E3FA)
+
+    // 1. Athletic Legs & Red Spider-Boots with Web-Seam Bands
+    listOf(-1f, 1f).forEach { side ->
+        val lx = side * 0.142f
+        val swing = side * legSwingDeg
+        val swingRad = Math.toRadians(swing.toDouble()).toFloat()
+        val footZ = sin(swingRad) * 0.24f
+
+        // Crimson Spider Boots & Sole
+        val (bx, by, bz) = pos(lx, 0.075f, 0.045f + footZ)
+        gl.drawSphere(vpMatrix, bx, by, bz, rx = 0.092f, ry = 0.080f, rz = 0.142f, rotYDeg = yawDeg, color = spiderRed)
+        val (slx, sly, slz) = pos(lx, 0.025f, 0.045f + footZ)
+        gl.drawBox(vpMatrix, slx, sly, slz, 0.14f, 0.032f, 0.24f, rotYDeg = yawDeg, color = webBlack)
+
+        // Crimson Lower Calf + Black Web Cuff Band
+        val (cfx, cfy, cfz) = pos(lx, 0.30f, footZ * 0.65f)
+        gl.drawEllipsoidCylinder(vpMatrix, cfx, cfy, cfz, rx = 0.080f, height = 0.36f * scaleY, rz = 0.085f, rotYDeg = yawDeg, rotXDeg = swing * 0.7f, taperedLimb = true, color = spiderRed)
+        val (wbx, wby, wbz) = pos(lx, 0.44f, footZ * 0.5f)
+        gl.drawEllipsoidCylinder(vpMatrix, wbx, wby, wbz, rx = 0.085f, height = 0.032f * scaleY, rz = 0.090f, rotYDeg = yawDeg, color = webBlack)
+
+        // Royal Blue Knees & Red Chevron Knee Guard
+        val (knx, kny, knz) = pos(lx, 0.50f, 0.045f + footZ * 0.4f)
+        gl.drawSphere(vpMatrix, knx, kny, knz, rx = 0.086f, ry = 0.078f, rz = 0.086f, rotYDeg = yawDeg, color = spiderBlue)
+        val (kpx, kpy, kpz) = pos(lx, 0.50f, 0.105f + footZ * 0.4f)
+        gl.drawSphere(vpMatrix, kpx, kpy, kpz, rx = 0.058f, ry = 0.056f, rz = 0.028f, rotYDeg = yawDeg, color = spiderRed)
+
+        // Royal Blue Muscular Thighs
+        val (thx, thy, thz) = pos(lx, 0.72f, footZ * 0.2f)
+        gl.drawEllipsoidCylinder(vpMatrix, thx, thy, thz, rx = 0.102f, height = 0.42f * scaleY, rz = 0.108f, rotYDeg = yawDeg, rotXDeg = swing, taperedLimb = true, color = spiderBlue)
+    }
+
+    // 2. Pelvis & Red Spider Waist Belt
+    val (px, py, pz) = pos(0f, 0.94f, 0f)
+    gl.drawSphere(vpMatrix, px, py, pz, rx = 0.215f, ry = 0.12f, rz = 0.148f, rotYDeg = yawDeg, color = spiderBlue)
+    val (blx, bly, blz) = pos(0f, 0.99f, 0f)
+    gl.drawEllipsoidCylinder(vpMatrix, blx, bly, blz, rx = 0.205f, height = 0.085f * scaleY, rz = 0.145f, rotYDeg = yawDeg, color = spiderRed)
+    val (bkx, bky, bkz) = pos(0f, 0.99f, 0.148f)
+    gl.drawBox(vpMatrix, bkx, bky, bkz, 0.075f, 0.055f, 0.025f, rotYDeg = yawDeg, color = webBlack)
+
+    // 3. Athletic Spider-Suit Torso (Blue Base + Red Chest Yoke + Front & Back Spider Emblems!)
+    val (tx, ty, tz) = pos(0f, 1.32f + breathOffset, 0f)
+    gl.drawEllipsoidCylinder(
+        vpMatrix, tx, ty, tz,
+        rx = 0.275f, height = 0.62f * scaleY, rz = 0.162f,
+        rotYDeg = yawDeg, taperedTorso = true, color = spiderBlue
+    )
+    // Crimson Chest Yoke & Abs Panel
+    val (chy, chz) = Pair(1.42f + breathOffset, 0.025f)
+    val (chx, _, _) = pos(0f, chy, chz)
+    gl.drawSphere(vpMatrix, chx, pos(0f, chy, chz).second, pos(0f, chy, chz).third, rx = 0.24f, ry = 0.20f, rz = 0.155f, rotYDeg = yawDeg, color = spiderRed)
+    val (abx, aby, abz) = pos(0f, 1.18f + breathOffset, 0.05f)
+    gl.drawBox(vpMatrix, abx, aby, abz, 0.18f, 0.28f * scaleY, 0.125f, rotYDeg = yawDeg, color = spiderRed)
+    // Crimson Upper Back Panel
+    val (bkpx, bkpy, bkpz) = pos(0f, 1.43f + breathOffset, -0.04f)
+    gl.drawSphere(vpMatrix, bkpx, bkpy, bkpz, rx = 0.22f, ry = 0.19f, rz = 0.135f, rotYDeg = yawDeg, color = spiderRed)
+    // Neckline Collar
+    val (clx, cly, clz) = pos(0f, 1.63f + breathOffset, 0f)
+    gl.drawEllipsoidCylinder(vpMatrix, clx, cly, clz, rx = 0.14f, height = 0.08f * scaleY, rz = 0.12f, rotYDeg = yawDeg, color = spiderDarkRed)
+
+    // Subtle Webbing Lines across Chest
+    listOf(-0.08f, 0.08f).forEach { sx ->
+        val (wx, wy, wz) = pos(sx, 1.46f + breathOffset, 0.168f)
+        gl.drawBox(vpMatrix, wx, wy, wz, 0.010f, 0.22f, 0.012f, rotYDeg = yawDeg, rotZDeg = if (sx < 0) -14f else 14f, color = webBlack)
+    }
+
+    // Iconic 8-Legged Black Spider Emblem on Chest (z = +0.182f) and Back (z = -0.172f)
+    listOf(0.180f, -0.172f).forEach { zOff ->
+        val emCol = if (zOff > 0f) webBlack else Color(0xFF0A0D14)
+        val (sbx, sby, sbz) = pos(0f, 1.41f + breathOffset, zOff)
+        gl.drawSphere(vpMatrix, sbx, sby, sbz, rx = 0.032f, ry = 0.048f, rz = 0.018f, rotYDeg = yawDeg, color = emCol)
+        val (shx, shy, shz) = pos(0f, 1.465f + breathOffset, zOff)
+        gl.drawSphere(vpMatrix, shx, shy, shz, rx = 0.022f, ry = 0.024f, rz = 0.016f, rotYDeg = yawDeg, color = emCol)
+        listOf(-1f, 1f).forEach { side ->
+            // Upper 2 legs pointing up-outward, Lower 2 legs pointing down-outward
+            val legConfigs = listOf(
+                Triple(0.056f, 1.495f, 48f),
+                Triple(0.068f, 1.445f, 22f),
+                Triple(0.066f, 1.385f, -24f),
+                Triple(0.050f, 1.340f, -52f)
+            )
+            legConfigs.forEach { (ox, oy, ang) ->
+                val (lx, ly, lz) = pos(side * ox, oy + breathOffset, zOff)
+                gl.drawBox(vpMatrix, lx, ly, lz, 0.075f, 0.012f, 0.012f, rotYDeg = yawDeg, rotZDeg = side * ang, color = emCol)
+            }
+        }
+    }
+
+    // 4. Sculpted Spider-Suit Arms, Red Gauntlets & Wrist Web-Shooters
+    val leftArmPitch = if (emotePose) -125f else if (hasWeapon) -34f else -legSwingDeg * 0.8f
+    val rightArmPitch = if (emotePose) -35f else if (hasWeapon) -58f else legSwingDeg * 0.8f
+
+    val (lsx, lsy, lsz) = pos(-0.295f, 1.56f + breathOffset, 0f)
+    gl.drawSphere(vpMatrix, lsx, lsy, lsz, rx = 0.094f, ry = 0.090f, rz = 0.090f, rotYDeg = yawDeg, color = spiderRed)
+    val (lax, lay, laz) = pos(-0.315f, 1.38f + breathOffset, if (hasWeapon) 0.08f else 0f)
+    gl.drawEllipsoidCylinder(vpMatrix, lax, lay, laz, rx = 0.072f, height = 0.34f * scaleY, rz = 0.072f, rotYDeg = yawDeg, rotXDeg = leftArmPitch, taperedLimb = true, color = spiderBlue)
+    val (lfx, lfy, lfz) = pos(if (hasWeapon) -0.18f else -0.33f, 1.28f + breathOffset, if (hasWeapon) 0.21f else 0.02f)
+    gl.drawSphere(vpMatrix, lfx, lfy, lfz, rx = 0.066f, ry = 0.085f, rz = 0.066f, rotYDeg = yawDeg, rotXDeg = leftArmPitch, color = spiderRed)
+    val (lhx, lhy, lhz) = pos(if (hasWeapon) -0.14f else -0.34f, 1.24f + breathOffset, if (hasWeapon) 0.28f else 0.03f)
+    gl.drawSphere(vpMatrix, lhx, lhy, lhz, rx = 0.060f, ry = 0.060f, rz = 0.065f, rotYDeg = yawDeg, color = spiderRed)
+    // Left Wrist Web-Shooter Cuff & Nozzle
+    val (lwx, lwy, lwz) = pos(if (hasWeapon) -0.16f else -0.34f, 1.27f + breathOffset, if (hasWeapon) 0.24f else 0.03f)
+    gl.drawBox(vpMatrix, lwx, lwy, lwz, 0.132f, 0.036f, 0.132f, rotYDeg = yawDeg, color = webBlack)
+    val (lnx, lny, lnz) = pos(if (hasWeapon) -0.16f else -0.34f, 1.26f + breathOffset, if (hasWeapon) 0.31f else 0.095f)
+    gl.drawBox(vpMatrix, lnx, lny, lnz, 0.042f, 0.025f, 0.045f, rotYDeg = yawDeg, color = webSilver)
+
+    val (rsx, rsy, rsz) = pos(0.295f, 1.56f + breathOffset, 0f)
+    gl.drawSphere(vpMatrix, rsx, rsy, rsz, rx = 0.094f, ry = 0.090f, rz = 0.090f, rotYDeg = yawDeg, color = spiderRed)
+    val (rax, ray, raz) = pos(0.315f, 1.38f + breathOffset, if (hasWeapon) 0.12f else 0f)
+    gl.drawEllipsoidCylinder(vpMatrix, rax, ray, raz, rx = 0.072f, height = 0.34f * scaleY, rz = 0.072f, rotYDeg = yawDeg, rotXDeg = rightArmPitch, taperedLimb = true, color = spiderBlue)
+    val (rfx, rfy, rfz) = pos(if (hasWeapon) 0.22f else 0.33f, 1.28f + breathOffset, if (hasWeapon) 0.19f else 0.02f)
+    gl.drawSphere(vpMatrix, rfx, rfy, rfz, rx = 0.066f, ry = 0.085f, rz = 0.066f, rotYDeg = yawDeg, rotXDeg = rightArmPitch, color = spiderRed)
+    val (rhx, rhy, rhz) = pos(if (hasWeapon) 0.19f else 0.34f, 1.24f + breathOffset, if (hasWeapon) 0.24f else 0.03f)
+    gl.drawSphere(vpMatrix, rhx, rhy, rhz, rx = 0.060f, ry = 0.060f, rz = 0.065f, rotYDeg = yawDeg, color = spiderRed)
+    // Right Wrist Web-Shooter Cuff & Nozzle
+    val (rwx, rwy, rwz) = pos(if (hasWeapon) 0.21f else 0.34f, 1.27f + breathOffset, if (hasWeapon) 0.21f else 0.03f)
+    gl.drawBox(vpMatrix, rwx, rwy, rwz, 0.132f, 0.036f, 0.132f, rotYDeg = yawDeg, color = webBlack)
+    val (rnx, rny, rnz) = pos(if (hasWeapon) 0.21f else 0.34f, 1.26f + breathOffset, if (hasWeapon) 0.28f else 0.095f)
+    gl.drawBox(vpMatrix, rnx, rny, rnz, 0.042f, 0.025f, 0.045f, rotYDeg = yawDeg, color = webSilver)
+
+    // 5. Equipped Free Fire Weapon
+    if (hasWeapon) {
+        val gunYaw = if (emotePose) yawDeg - 18f else yawDeg - 6f
+        drawSculptedWeapon3D(
+            gl = gl,
+            vpMatrix = vpMatrix,
+            gunYaw = gunYaw,
+            breathOffset = breathOffset,
+            scaleY = scaleY,
+            weaponId = weaponId,
+            weaponCategory = weaponCategory,
+            weaponAccent = weaponAccent,
+            muzzleFlash = muzzleFlash,
+            pos = pos
+        )
+    }
+
+    // 6. Full Crimson Sculpted Spider-Man Mask Head + Web Seams + Expressive White Angular Eyes
+    val (nx, ny, nz) = pos(0f, 1.69f + breathOffset, 0f)
+    gl.drawCylinder(vpMatrix, nx, ny, nz, radius = 0.072f, height = 0.14f * scaleY, color = spiderDarkRed)
+
+    val (hx, hy, hz) = pos(0f, 1.89f + breathOffset, 0.01f)
+    gl.drawSphere(vpMatrix, hx, hy, hz, rx = 0.152f, ry = 0.172f * scaleY, rz = 0.165f, rotYDeg = yawDeg, color = spiderRed)
+    val (jwx, jwy, jwz) = pos(0f, 1.77f + breathOffset, 0.045f)
+    gl.drawSphere(vpMatrix, jwx, jwy, jwz, rx = 0.106f, ry = 0.088f * scaleY, rz = 0.125f, rotYDeg = yawDeg, color = spiderRed)
+
+    // Mask Webbing Seams (Center Bridge + Crown + Cheek Webs)
+    val (cwbx, cwby, cwbz) = pos(0f, 1.94f + breathOffset, 0.168f)
+    gl.drawBox(vpMatrix, cwbx, cwby, cwbz, 0.010f, 0.21f, 0.012f, rotYDeg = yawDeg, color = webBlack)
+    val (crwx, crwy, crwz) = pos(0f, 2.055f + breathOffset, 0.03f)
+    gl.drawBox(vpMatrix, crwx, crwy, crwz, 0.012f, 0.014f, 0.28f, rotYDeg = yawDeg, color = webBlack)
+    val (hwbx, hwby, hwbz) = pos(0f, 1.87f + breathOffset, 0.168f)
+    gl.drawBox(vpMatrix, hwbx, hwby, hwbz, 0.20f, 0.009f, 0.012f, rotYDeg = yawDeg, color = webBlack)
+    val (lwbx, lwby, lwbz) = pos(0f, 1.80f + breathOffset, 0.162f)
+    gl.drawBox(vpMatrix, lwbx, lwby, lwbz, 0.15f, 0.008f, 0.012f, rotYDeg = yawDeg, color = webBlack)
+
+    // Iconic Slanted Expressive White Spider-Man Eye Lenses with Thick Black Frames!
+    listOf(-1f, 1f).forEach { side ->
+        val exOff = side * 0.064f
+        val tilt = side * 22f
+        // Thick black outer angular eye frame + rounded inner corner
+        val (frx, fry, frz) = pos(exOff, 1.918f + breathOffset, 0.160f)
+        gl.drawBox(vpMatrix, frx, fry, frz, 0.092f, 0.052f, 0.024f, rotYDeg = yawDeg, rotZDeg = tilt, color = webBlack)
+        val (fcx, fcy, fcz) = pos(side * 0.036f, 1.906f + breathOffset, 0.162f)
+        gl.drawSphere(vpMatrix, fcx, fcy, fcz, rx = 0.028f, ry = 0.025f, rz = 0.020f, rotYDeg = yawDeg, color = webBlack)
+        // Bright white reflective inner lens
+        val (eyx, eyy, eyz) = pos(exOff, 1.918f + breathOffset, 0.172f)
+        gl.drawBox(vpMatrix, eyx, eyy, eyz, 0.068f, 0.032f, 0.018f, rotYDeg = yawDeg, rotZDeg = tilt, color = eyeWhite)
+        val (ecx, ecy, ecz) = pos(side * 0.040f, 1.908f + breathOffset, 0.173f)
+        gl.drawSphere(vpMatrix, ecx, ecy, ecz, rx = 0.019f, ry = 0.016f, rz = 0.015f, rotYDeg = yawDeg, color = eyeWhite)
     }
 }

@@ -250,7 +250,7 @@ class BattleEngine(
     }
     private val moveSpeedBonus =
         (if (bundle.id == "bundle_frost") 1.08f else 1.0f) *
-            (if (character.id == "char_rika") 1.18f else 1.0f)
+            (if (character.id == "char_rika") 1.18f else if (character.id == "char_spiderman") 1.15f else 1.0f)
     private val fireRateBonus =
         (if (bundle.id == "bundle_cyber_striker") 0.92f else 1.0f) *
             (if (character.id == "char_sora") 0.85f else 1.0f)
@@ -417,8 +417,9 @@ class BattleEngine(
                     "RydenX", "WolfKing", "Shadow99", "BlazeOp", "ApexScout",
                     "Kitsune", "TitanPro", "DeltaOps", "Stormer"
                 )
+                val npcPool = GameCatalog.characters.filter { it.hairStyle != CharacterHairStyle.SPIDER_MASK }
                 botNames.forEachIndexed { idx, bName ->
-                    val botChar = GameCatalog.characters[idx % GameCatalog.characters.size]
+                    val botChar = npcPool[idx % npcPool.size]
                     val ejectT = 0.08f + (idx.toFloat() / botNames.size) * 0.78f + Random.nextFloat() * 0.06f
                     val driftAngle = Random.nextFloat() * (2f * PI.toFloat())
                     combatants.add(
@@ -508,8 +509,9 @@ class BattleEngine(
                         hasMask = character.hasMask
                     )
                 )
+                val csAllyPool = GameCatalog.characters.filter { it.hairStyle != CharacterHairStyle.SPIDER_MASK }
                 listOf("Ally_Rika", "Ally_Kairo", "Ally_Kenji").forEachIndexed { idx, name ->
-                    val allyChar = GameCatalog.characters[idx]
+                    val allyChar = csAllyPool[idx % csAllyPool.size]
                     combatants.add(
                         Combatant(
                             id = 2 + idx,
@@ -535,7 +537,7 @@ class BattleEngine(
                 }
                 listOf("Red_Viper", "Red_Cobra", "Red_Ghost", "Red_Titan").forEachIndexed { idx, name ->
                     val wpn = GameCatalog.weapons.random()
-                    val enemyChar = GameCatalog.characters[(idx + 4) % GameCatalog.characters.size]
+                    val enemyChar = csAllyPool[(idx + 4) % csAllyPool.size]
                     combatants.add(
                         Combatant(
                             id = 20 + idx,
@@ -716,6 +718,13 @@ class BattleEngine(
         skillCooldown = 14f
         skillActiveTimer = 5f
         when (character.id) {
+            "char_spiderman" -> {
+                glooCount++
+                deployGlooWall()
+                p.armor = (p.armor + 30f).coerceAtMost(100f)
+                p.hp = (p.hp + 25f).coerceAtMost(p.maxHp)
+                addHitText(p.x, p.y - 34f, "WEB SHIELD!", BooyahCrimson)
+            }
             "char_ryder" -> {
                 p.armor = (p.armor + 35f).coerceAtMost(100f)
                 addHitText(p.x, p.y - 34f, "+35 ARMOR!", DiamondCyan)

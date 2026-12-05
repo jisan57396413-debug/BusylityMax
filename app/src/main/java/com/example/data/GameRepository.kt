@@ -29,6 +29,7 @@ class GameRepository(private val dao: GameDao) {
             dao.upsertProfile(PlayerProfileEntity())
         }
         dao.insertUnlockedItem(UnlockedItemEntity("char_kairo", "CHARACTER"))
+        dao.insertUnlockedItem(UnlockedItemEntity("char_spiderman", "CHARACTER"))
         dao.insertUnlockedItem(UnlockedItemEntity("char_rika", "CHARACTER"))
         dao.insertUnlockedItem(UnlockedItemEntity("char_kenji", "CHARACTER"))
         dao.insertUnlockedItem(UnlockedItemEntity("bundle_rookie", "BUNDLE"))
