@@ -624,7 +624,7 @@ object GameCatalog {
         RoyalePrize("gr_skater", "Neon Skater Bundle", "Epic Streetwear Set", ItemRarity.EPIC, 12, bundleId = "bundle_neon_skater"),
         RoyalePrize("gr_ranger", "Desert Ranger Bundle", "Rare Scout Set", ItemRarity.RARE, 12, bundleId = "bundle_desert_ranger"),
         RoyalePrize("gr_luna", "LUNA - Sharpshooter", "Rare Character", ItemRarity.RARE, 10, characterId = "char_luna"),
-        RoyalePrize("gr_diamonds", "45 Diamonds", "Royale Gem Drop", ItemRarity.RARE, 10, bonusDiamonds = 45),
+        RoyalePrize("gr_gold_jackpot", "750 Gold Coins", "Royale Gold Jackpot", ItemRarity.RARE, 10, bonusGold = 750),
         RoyalePrize("gr_gold_refund", "450 Gold Coins", "Lucky Gold Bonus", ItemRarity.COMMON, 10, bonusGold = 450)
     )
 
@@ -640,10 +640,120 @@ object GameCatalog {
     )
 
     val missions: List<MissionDef> = listOf(
-        MissionDef("m_play_any", "Play 1 Match (BR or CS)", target = 1, rewardGold = 350, rewardDiamonds = 20),
-        MissionDef("m_kills_5", "Eliminate 5 Enemies", target = 5, rewardGold = 500, rewardDiamonds = 25),
-        MissionDef("m_booyah", "Get 1 BOOYAH! Victory", target = 1, rewardGold = 700, rewardDiamonds = 45),
-        MissionDef("m_spin_royale", "Spin Luck Royale 2 Times", target = 2, rewardGold = 300, rewardDiamonds = 30)
+        MissionDef("m_play_any", "Play 1 Match (BR or CS)", target = 1, rewardGold = 500, rewardDiamonds = 0),
+        MissionDef("m_kills_5", "Eliminate 5 Enemies", target = 5, rewardGold = 750, rewardDiamonds = 0),
+        MissionDef("m_booyah", "Get 1 BOOYAH! Victory", target = 1, rewardGold = 1200, rewardDiamonds = 0),
+        MissionDef("m_spin_royale", "Spin Luck Royale 2 Times", target = 2, rewardGold = 450, rewardDiamonds = 0)
+    )
+
+    val topUpPackages: List<TopUpPackage> = listOf(
+        TopUpPackage(
+            id = "topup_100",
+            baseDiamonds = 100,
+            bonusDiamonds = 10,
+            priceLabel = "৳110 • $0.99",
+            title = "100 Diamonds",
+            subtitle = "+10 Bonus Diamonds",
+            tag = "1ST TOP-UP"
+        ),
+        TopUpPackage(
+            id = "topup_310",
+            baseDiamonds = 310,
+            bonusDiamonds = 31,
+            priceLabel = "৳330 • $2.99",
+            title = "310 Diamonds",
+            subtitle = "+31 Bonus Diamonds",
+            tag = "POPULAR"
+        ),
+        TopUpPackage(
+            id = "topup_520",
+            baseDiamonds = 520,
+            bonusDiamonds = 52,
+            priceLabel = "৳550 • $4.99",
+            title = "520 Diamonds",
+            subtitle = "+52 Bonus Diamonds"
+        ),
+        TopUpPackage(
+            id = "topup_1060",
+            baseDiamonds = 1060,
+            bonusDiamonds = 106,
+            priceLabel = "৳1,100 • $9.99",
+            title = "1,060 Diamonds",
+            subtitle = "+106 Bonus Diamonds",
+            tag = "HOT"
+        ),
+        TopUpPackage(
+            id = "topup_2180",
+            baseDiamonds = 2180,
+            bonusDiamonds = 218,
+            priceLabel = "৳2,200 • $19.99",
+            title = "2,180 Diamonds",
+            subtitle = "+218 Bonus Diamonds"
+        ),
+        TopUpPackage(
+            id = "topup_5600",
+            baseDiamonds = 5600,
+            bonusDiamonds = 560,
+            priceLabel = "৳5,500 • $49.99",
+            title = "5,600 Diamonds",
+            subtitle = "+560 Bonus Diamonds",
+            tag = "BEST VALUE"
+        )
+    )
+
+    val memberships: List<TopUpPackage> = listOf(
+        TopUpPackage(
+            id = "mem_weekly",
+            baseDiamonds = 450,
+            bonusDiamonds = 50,
+            priceLabel = "৳190 • $1.99",
+            title = "Weekly Membership",
+            subtitle = "450 + 50 Bonus Diamonds • VIP Badge",
+            tag = "7 DAYS",
+            isMembership = true
+        ),
+        TopUpPackage(
+            id = "mem_monthly",
+            baseDiamonds = 2600,
+            bonusDiamonds = 300,
+            priceLabel = "৳890 • $7.99",
+            title = "Monthly Membership",
+            subtitle = "2,600 + 300 Bonus Diamonds • VIP Crown",
+            tag = "30 DAYS",
+            isMembership = true
+        )
+    )
+
+    val topUpEventRewards: List<TopUpEventReward> = listOf(
+        TopUpEventReward(
+            id = "te_100",
+            requiredDiamonds = 100,
+            title = "1,000 Gold Bonus + SCAR Web Slinger",
+            subtitle = "Top Up 100 Diamonds",
+            weaponId = "wpn_scar_spider",
+            bonusGold = 1000
+        ),
+        TopUpEventReward(
+            id = "te_300",
+            requiredDiamonds = 300,
+            title = "Scarlet Web-Slinger Bundle",
+            subtitle = "Top Up 300 Diamonds",
+            bundleId = "bundle_scarlet_spider"
+        ),
+        TopUpEventReward(
+            id = "te_500",
+            requiredDiamonds = 500,
+            title = "Iron Spider Gold Bundle",
+            subtitle = "Top Up 500 Diamonds",
+            bundleId = "bundle_iron_spider"
+        ),
+        TopUpEventReward(
+            id = "te_1000",
+            requiredDiamonds = 1000,
+            title = "M1887 - Venom Fang",
+            subtitle = "Top Up 1,000 Diamonds",
+            weaponId = "wpn_m1887_venom"
+        )
     )
 
     val rankTiers: List<RankTier> = listOf(

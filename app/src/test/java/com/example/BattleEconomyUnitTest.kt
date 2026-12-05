@@ -2,6 +2,7 @@ package com.example
 
 import com.example.data.GameCatalog
 import com.example.data.GameModeType
+import com.example.data.PlayerProfileEntity
 import com.example.data.RoyaleTab
 import com.example.game.BattleEngine
 import com.example.game.DropState
@@ -75,5 +76,16 @@ class BattleEconomyUnitTest {
         assertTrue(goldBundles.contains("bundle_spider_2099"))
         assertTrue(weaponSkins.contains("wpn_m1887_blaze"))
         assertTrue(weaponSkins.contains("wpn_ak47_symbiote"))
+    }
+
+    @Test
+    fun freeFireDiamondAndTopUpEconomyIsStrict() {
+        val freshProfile = PlayerProfileEntity()
+        assertEquals(0, freshProfile.diamonds)
+        assertTrue(GameCatalog.missions.all { it.rewardDiamonds == 0 })
+        assertTrue(GameCatalog.goldRoyalePool.all { it.bonusDiamonds == 0 })
+        assertTrue(GameCatalog.topUpPackages.size >= 6)
+        assertTrue(GameCatalog.memberships.size >= 2)
+        assertTrue(GameCatalog.topUpEventRewards.isNotEmpty())
     }
 }

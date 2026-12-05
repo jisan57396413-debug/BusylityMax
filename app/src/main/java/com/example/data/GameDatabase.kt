@@ -53,7 +53,7 @@ interface GameDao {
         MatchHistoryEntity::class,
         MissionProgressEntity::class
     ],
-    version = 2,
+    version = 4,
     exportSchema = false
 )
 abstract class GameDatabase : RoomDatabase() {
@@ -63,13 +63,30 @@ abstract class GameDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: GameDatabase? = null
 
+        private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN topUpDiamondsTotal INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN weeklyMemberActive INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN monthlyMemberActive INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN isSignedIn INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN authProvider TEXT NOT NULL DEFAULT 'GUEST'")
+            }
+        }
+
         fun getInstance(context: Context): GameDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     GameDatabase::class.java,
                     "busylity_max_db"
-                ).fallbackToDestructiveMigration(true)
+                )
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                    .fallbackToDestructiveMigration(true)
                     .build().also { INSTANCE = it }
             }
         }

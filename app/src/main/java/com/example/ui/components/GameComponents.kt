@@ -154,7 +154,8 @@ fun SubScreenTopBar(
     gold: Int,
     diamonds: Int,
     onBack: () -> Unit,
-    onExchangeClick: () -> Unit = {}
+    onGoldClick: () -> Unit = {},
+    onDiamondClick: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
@@ -190,8 +191,8 @@ fun SubScreenTopBar(
         CurrencyBar(
             gold = gold,
             diamonds = diamonds,
-            onGoldClick = onExchangeClick,
-            onDiamondClick = onExchangeClick
+            onGoldClick = onGoldClick,
+            onDiamondClick = onDiamondClick
         )
     }
 }

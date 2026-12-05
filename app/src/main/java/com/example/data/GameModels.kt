@@ -17,7 +17,7 @@ data class PlayerProfileEntity(
     val level: Int = 1,
     val xp: Int = 0,
     val gold: Int = 3500,
-    val diamonds: Int = 450,
+    val diamonds: Int = 0,
     val brRankPoints: Int = 1000,
     val csRankStars: Int = 2,
     val totalKills: Int = 0,
@@ -30,7 +30,12 @@ data class PlayerProfileEntity(
     val selectedSquadSize: String = "SOLO",
     val luckPoints: Int = 0,
     val lastDailyClaimDay: Long = 0L,
-    val soundEnabled: Boolean = true
+    val soundEnabled: Boolean = true,
+    val topUpDiamondsTotal: Int = 0,
+    val weeklyMemberActive: Boolean = false,
+    val monthlyMemberActive: Boolean = false,
+    val isSignedIn: Boolean = false,
+    val authProvider: String = "GUEST"
 )
 
 @Entity(tableName = "unlocked_items")
@@ -218,4 +223,27 @@ data class RankTier(
     val name: String,
     val color: Color,
     val minPoints: Int
+)
+
+data class TopUpPackage(
+    val id: String,
+    val baseDiamonds: Int,
+    val bonusDiamonds: Int,
+    val priceLabel: String,
+    val title: String,
+    val subtitle: String,
+    val tag: String? = null,
+    val isMembership: Boolean = false
+) {
+    val totalDiamonds: Int get() = baseDiamonds + bonusDiamonds
+}
+
+data class TopUpEventReward(
+    val id: String,
+    val requiredDiamonds: Int,
+    val title: String,
+    val subtitle: String,
+    val bundleId: String? = null,
+    val weaponId: String? = null,
+    val bonusGold: Int = 0
 )

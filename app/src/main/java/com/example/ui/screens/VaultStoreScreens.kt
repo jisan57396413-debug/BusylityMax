@@ -71,7 +71,9 @@ fun VaultScreen(
     unlockedIds: Set<String>,
     onBack: () -> Unit,
     onEquipBundle: (String) -> Unit,
-    onOpenLuckRoyale: () -> Unit
+    onOpenLuckRoyale: () -> Unit,
+    onOpenTopUp: () -> Unit,
+    onShowGoldHint: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -82,7 +84,9 @@ fun VaultScreen(
             title = "VAULT • BUNDLES",
             gold = profile.gold,
             diamonds = profile.diamonds,
-            onBack = onBack
+            onBack = onBack,
+            onGoldClick = onShowGoldHint,
+            onDiamondClick = onOpenTopUp
         )
 
         LazyVerticalGrid(
@@ -189,7 +193,8 @@ fun StoreScreen(
     onBuyWeapon: (WeaponSkin, Boolean) -> Unit,
     onEquipBundle: (String) -> Unit,
     onEquipWeapon: (String) -> Unit,
-    onExchangeGold: () -> Unit
+    onOpenTopUp: () -> Unit,
+    onShowGoldHint: () -> Unit
 ) {
     var showWeapons by remember { mutableStateOf(false) }
 
@@ -203,7 +208,8 @@ fun StoreScreen(
             gold = profile.gold,
             diamonds = profile.diamonds,
             onBack = onBack,
-            onExchangeClick = onExchangeGold
+            onGoldClick = onShowGoldHint,
+            onDiamondClick = onOpenTopUp
         )
 
         Row(
@@ -374,7 +380,9 @@ fun WeaponArmoryScreen(
     unlockedIds: Set<String>,
     onBack: () -> Unit,
     onEquipWeapon: (String) -> Unit,
-    onOpenStore: () -> Unit
+    onOpenStore: () -> Unit,
+    onOpenTopUp: () -> Unit,
+    onShowGoldHint: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -385,7 +393,9 @@ fun WeaponArmoryScreen(
             title = "WEAPON ARMORY",
             gold = profile.gold,
             diamonds = profile.diamonds,
-            onBack = onBack
+            onBack = onBack,
+            onGoldClick = onShowGoldHint,
+            onDiamondClick = onOpenTopUp
         )
 
         LazyVerticalGrid(

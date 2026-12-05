@@ -91,7 +91,8 @@ fun LuckRoyaleScreen(
     onEquipWeapon: (String) -> Unit,
     onEquipCharacter: (String) -> Unit,
     onDismissOutcome: () -> Unit,
-    onExchangeGold: () -> Unit
+    onOpenTopUp: () -> Unit,
+    onShowGoldHint: () -> Unit
 ) {
     var activeTab by remember { mutableStateOf(RoyaleTab.DIAMOND_ROYALE) }
     val pool = remember(activeTab) { GameCatalog.poolForTab(activeTab) }
@@ -125,7 +126,8 @@ fun LuckRoyaleScreen(
             gold = profile.gold,
             diamonds = profile.diamonds,
             onBack = onBack,
-            onExchangeClick = onExchangeGold
+            onGoldClick = onShowGoldHint,
+            onDiamondClick = onOpenTopUp
         )
 
         // 2-Column Landscape Layout

@@ -31,19 +31,25 @@ import com.example.data.GameModeType
 import com.example.ui.GameViewModel
 import com.example.ui.screens.CharactersScreen
 import com.example.ui.screens.LobbyScreen
+import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.LuckRoyaleScreen
 import com.example.ui.screens.MatchScreen
+import com.example.ui.screens.SplashLogoScreen
 import com.example.ui.screens.StoreScreen
+import com.example.ui.screens.TopUpScreen
 import com.example.ui.screens.VaultScreen
 import com.example.ui.screens.WeaponArmoryScreen
 import com.example.ui.theme.BusylityMaxTheme
 
+private const val ROUTE_SPLASH = "splash"
+private const val ROUTE_LOGIN = "login"
 private const val ROUTE_LOBBY = "lobby"
 private const val ROUTE_CHARACTERS = "characters"
 private const val ROUTE_LUCK_ROYALE = "luck_royale"
 private const val ROUTE_VAULT = "vault"
 private const val ROUTE_STORE = "store"
 private const val ROUTE_WEAPONS = "weapons"
+private const val ROUTE_TOPUP = "topup"
 private const val ROUTE_MATCH = "match/{mode}"
 
 class MainActivity : ComponentActivity() {
@@ -88,6 +94,7 @@ fun BusylityMaxApp(
     val missions by viewModel.missions.collectAsStateWithLifecycle()
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
     val isSpinning by viewModel.isSpinning.collectAsStateWithLifecycle()
+    val isProcessingTopUp by viewModel.isProcessingTopUp.collectAsStateWithLifecycle()
     val spinOutcome by viewModel.spinOutcome.collectAsStateWithLifecycle()
     val matchSummary by viewModel.lastMatchSummary.collectAsStateWithLifecycle()
 
@@ -104,8 +111,39 @@ fun BusylityMaxApp(
     Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
-            startDestination = ROUTE_LOBBY
+            startDestination = ROUTE_SPLASH
         ) {
+            composable(ROUTE_SPLASH) {
+                SplashLogoScreen(
+                    onSplashFinished = {
+                        navController.navigate(ROUTE_LOGIN) {
+                            popUpTo(ROUTE_SPLASH) { inclusive = true }
+                        }
+                    }
+                )
+            }
+
+            composable(ROUTE_LOGIN) {
+                LoginScreen(
+                    profile = profile,
+                    onGuestSignIn = { nameInput ->
+                        viewModel.signInAsGuest(nameInput) {
+                            navController.navigate(ROUTE_LOBBY) {
+                                popUpTo(ROUTE_LOGIN) { inclusive = true }
+                            }
+                        }
+                    },
+                    onEnterLobby = {
+                        navController.navigate(ROUTE_LOBBY) {
+                            popUpTo(ROUTE_LOGIN) { inclusive = true }
+                        }
+                    },
+                    onSignOut = {
+                        viewModel.signOut()
+                    }
+                )
+            }
+
             composable(ROUTE_LOBBY) {
                 LobbyScreen(
                     profile = profile,
@@ -125,10 +163,17 @@ fun BusylityMaxApp(
                     onOpenWeapons = { navController.navigate(ROUTE_WEAPONS) },
                     onEquipCharacter = { viewModel.equipCharacter(it) },
                     onClaimDaily = { viewModel.claimDailyReward() },
-                    onExchangeGold = { viewModel.exchangeGoldToDiamonds() },
+                    onOpenTopUp = { navController.navigate(ROUTE_TOPUP) },
                     onClaimMission = { viewModel.claimMission(it) },
                     onUpdateNickname = { viewModel.updateNickname(it) },
-                    onToggleSound = { viewModel.toggleSound() }
+                    onToggleSound = { viewModel.toggleSound() },
+                    onSignOut = {
+                        viewModel.signOut {
+                            navController.navigate(ROUTE_LOGIN) {
+                                popUpTo(ROUTE_LOBBY) { inclusive = true }
+                            }
+                        }
+                    }
                 )
             }
 
@@ -139,7 +184,8 @@ fun BusylityMaxApp(
                     onBack = { navController.popBackStack() },
                     onEquipCharacter = { viewModel.equipCharacter(it) },
                     onBuyCharacter = { char, withDiamonds -> viewModel.buyCharacter(char, withDiamonds) },
-                    onExchangeGold = { viewModel.exchangeGoldToDiamonds() }
+                    onOpenTopUp = { navController.navigate(ROUTE_TOPUP) },
+                    onShowGoldHint = { viewModel.showToast("Play BR, CS, Lone Wolf or Missions to earn Gold!") }
                 )
             }
 
@@ -155,7 +201,8 @@ fun BusylityMaxApp(
                     onEquipWeapon = { viewModel.equipWeapon(it) },
                     onEquipCharacter = { viewModel.equipCharacter(it) },
                     onDismissOutcome = { viewModel.dismissSpinOutcome() },
-                    onExchangeGold = { viewModel.exchangeGoldToDiamonds() }
+                    onOpenTopUp = { navController.navigate(ROUTE_TOPUP) },
+                    onShowGoldHint = { viewModel.showToast("Play BR, CS, Lone Wolf or Missions to earn Gold!") }
                 )
             }
 
@@ -169,7 +216,9 @@ fun BusylityMaxApp(
                         navController.navigate(ROUTE_LUCK_ROYALE) {
                             popUpTo(ROUTE_LOBBY)
                         }
-                    }
+                    },
+                    onOpenTopUp = { navController.navigate(ROUTE_TOPUP) },
+                    onShowGoldHint = { viewModel.showToast("Play BR, CS, Lone Wolf or Missions to earn Gold!") }
                 )
             }
 
@@ -182,7 +231,8 @@ fun BusylityMaxApp(
                     onBuyWeapon = { weapon, withDiamonds -> viewModel.buyWeapon(weapon, withDiamonds) },
                     onEquipBundle = { viewModel.equipBundle(it) },
                     onEquipWeapon = { viewModel.equipWeapon(it) },
-                    onExchangeGold = { viewModel.exchangeGoldToDiamonds() }
+                    onOpenTopUp = { navController.navigate(ROUTE_TOPUP) },
+                    onShowGoldHint = { viewModel.showToast("Play BR, CS, Lone Wolf or Missions to earn Gold!") }
                 )
             }
 
@@ -196,7 +246,25 @@ fun BusylityMaxApp(
                         navController.navigate(ROUTE_STORE) {
                             popUpTo(ROUTE_LOBBY)
                         }
-                    }
+                    },
+                    onOpenTopUp = { navController.navigate(ROUTE_TOPUP) },
+                    onShowGoldHint = { viewModel.showToast("Play BR, CS, Lone Wolf or Missions to earn Gold!") }
+                )
+            }
+
+            composable(ROUTE_TOPUP) {
+                TopUpScreen(
+                    profile = profile,
+                    unlockedIds = unlockedIds,
+                    isProcessingTopUp = isProcessingTopUp,
+                    onBack = { navController.popBackStack() },
+                    onConfirmTopUp = { pkg, method, onDone ->
+                        viewModel.performTopUp(pkg, method, onDone)
+                    },
+                    onClaimTopUpMilestone = { reward ->
+                        viewModel.claimTopUpMilestone(reward)
+                    },
+                    onShowGoldHint = { viewModel.showToast("Play BR, CS, Lone Wolf or Missions to earn Gold!") }
                 )
             }
 

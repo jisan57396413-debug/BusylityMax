@@ -80,6 +80,23 @@ class GameRepository(private val dao: GameDao) {
         dao.upsertProfile(current.copy(soundEnabled = !current.soundEnabled))
     }
 
+    suspend fun signInAsGuest(nicknameInput: String? = null) {
+        val current = dao.getProfileOnce() ?: PlayerProfileEntity()
+        val resolvedName = nicknameInput?.trim()?.take(16)?.ifEmpty { null } ?: current.nickname
+        dao.upsertProfile(
+            current.copy(
+                nickname = resolvedName,
+                isSignedIn = true,
+                authProvider = "GUEST"
+            )
+        )
+    }
+
+    suspend fun signOut() {
+        val current = dao.getProfileOnce() ?: PlayerProfileEntity()
+        dao.upsertProfile(current.copy(isSignedIn = false))
+    }
+
     suspend fun claimDailyReward(): Pair<Boolean, String> {
         val today = System.currentTimeMillis() / 86_400_000L
         val current = dao.getProfileOnce() ?: PlayerProfileEntity()
@@ -88,26 +105,44 @@ class GameRepository(private val dao: GameDao) {
         }
         dao.upsertProfile(
             current.copy(
-                gold = current.gold + 600,
-                diamonds = current.diamonds + 75,
+                gold = current.gold + 800,
                 lastDailyClaimDay = today
             )
         )
-        return true to "+600 Gold & +75 Diamonds claimed!"
+        return true to "+800 Gold daily check-in reward claimed!"
     }
 
-    suspend fun exchangeGoldToDiamonds(goldCost: Int = 1000, diamondsGain: Int = 55): Pair<Boolean, String> {
+    suspend fun performTopUp(pkg: TopUpPackage, paymentMethod: String): Pair<Boolean, String> {
         val current = dao.getProfileOnce() ?: PlayerProfileEntity()
-        if (current.gold < goldCost) {
-            return false to "Need $goldCost Gold for Diamond Exchange!"
-        }
+        val addedDiamonds = pkg.totalDiamonds
         dao.upsertProfile(
             current.copy(
-                gold = current.gold - goldCost,
-                diamonds = current.diamonds + diamondsGain
+                diamonds = current.diamonds + addedDiamonds,
+                topUpDiamondsTotal = current.topUpDiamondsTotal + addedDiamonds,
+                weeklyMemberActive = current.weeklyMemberActive || pkg.id == "mem_weekly",
+                monthlyMemberActive = current.monthlyMemberActive || pkg.id == "mem_monthly"
             )
         )
-        return true to "Exchanged $goldCost Gold for +$diamondsGain Diamonds!"
+        return true to "Top-Up Successful! +$addedDiamonds Diamonds added via $paymentMethod."
+    }
+
+    suspend fun claimTopUpMilestone(reward: TopUpEventReward): Pair<Boolean, String> {
+        val current = dao.getProfileOnce() ?: PlayerProfileEntity()
+        if (current.topUpDiamondsTotal < reward.requiredDiamonds) {
+            return false to "Top up ${reward.requiredDiamonds - current.topUpDiamondsTotal} more Diamonds to unlock!"
+        }
+        val markerId = "topup_evt_${reward.id}"
+        val unlocked = dao.getUnlockedItemsOnce().map { it.itemId }.toSet()
+        if (markerId in unlocked) {
+            return false to "Top-Up Event reward already claimed!"
+        }
+        dao.insertUnlockedItem(UnlockedItemEntity(markerId, "TOPUP_MILESTONE"))
+        reward.bundleId?.let { dao.insertUnlockedItem(UnlockedItemEntity(it, "BUNDLE")) }
+        reward.weaponId?.let { dao.insertUnlockedItem(UnlockedItemEntity(it, "WEAPON")) }
+        if (reward.bonusGold > 0) {
+            dao.upsertProfile(current.copy(gold = current.gold + reward.bonusGold))
+        }
+        return true to "Claimed Top-Up Reward: ${reward.title}!"
     }
 
     suspend fun buyCharacter(character: GameCharacter, withDiamonds: Boolean): Pair<Boolean, String> {
@@ -172,7 +207,7 @@ class GameRepository(private val dao: GameDao) {
         val cost = if (count == 10) tab.tenCost else tab.singleCost
 
         if (tab.usesDiamonds && current.diamonds < cost) {
-            return Result.failure(IllegalStateException("Need $cost Diamonds! Play matches or exchange Gold."))
+            return Result.failure(IllegalStateException("Need $cost Diamonds! Tap the Diamond (+) Top-Up button to recharge."))
         }
         if (!tab.usesDiamonds && current.gold < cost) {
             return Result.failure(IllegalStateException("Need $cost Gold! Play BR or CS matches to earn Gold."))
@@ -300,12 +335,7 @@ class GameRepository(private val dao: GameDao) {
         }
 
         val goldEarned = (rawGold * goldMultiplier).toInt()
-        val diamondsEarned = when {
-            mode == GameModeType.BR_RANKED && isBooyah -> 30
-            mode == GameModeType.CS_RANKED && isBooyah -> 25
-            mode == GameModeType.LONE_WOLF && isBooyah -> 15
-            else -> 0
-        }
+        val diamondsEarned = 0
 
         val rankDelta = when (mode) {
             GameModeType.BR_RANKED -> if (isBooyah) 60 + kills * 5 else if (placement <= 8) 24 + kills * 3 else -8 + kills * 2
@@ -387,6 +417,11 @@ class GameRepository(private val dao: GameDao) {
             )
         )
         dao.upsertMission(current.copy(claimed = true))
-        return true to "+${def.rewardGold} Gold & +${def.rewardDiamonds} Diamonds!"
+        val msg = if (def.rewardDiamonds > 0) {
+            "+${def.rewardGold} Gold & +${def.rewardDiamonds} Diamonds!"
+        } else {
+            "+${def.rewardGold} Gold claimed!"
+        }
+        return true to msg
     }
 }

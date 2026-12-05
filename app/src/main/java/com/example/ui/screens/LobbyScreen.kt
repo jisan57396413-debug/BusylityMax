@@ -125,10 +125,11 @@ fun LobbyScreen(
     onOpenWeapons: () -> Unit,
     onEquipCharacter: (String) -> Unit,
     onClaimDaily: () -> Unit,
-    onExchangeGold: () -> Unit,
+    onOpenTopUp: () -> Unit,
     onClaimMission: (String) -> Unit,
     onUpdateNickname: (String) -> Unit,
-    onToggleSound: () -> Unit
+    onToggleSound: () -> Unit,
+    onSignOut: () -> Unit
 ) {
     val selectedMode = remember(profile.selectedMode) {
         GameModeType.entries.firstOrNull { it.name == profile.selectedMode } ?: GameModeType.BR_RANKED
@@ -149,7 +150,7 @@ fun LobbyScreen(
     var showModeSheet by remember { mutableStateOf(false) }
     var showProfileDialog by remember { mutableStateOf(false) }
     var showMissionsDialog by remember { mutableStateOf(false) }
-    var showExchangeDialog by remember { mutableStateOf(false) }
+    var showGoldInfoDialog by remember { mutableStateOf(false) }
     var showBrMatchmakingQueue by remember { mutableStateOf(false) }
     var queueSeconds by remember { mutableIntStateOf(0) }
     var emoteBounce by remember { mutableStateOf(false) }
@@ -326,8 +327,8 @@ fun LobbyScreen(
                     CurrencyBar(
                         gold = profile.gold,
                         diamonds = profile.diamonds,
-                        onGoldClick = { showExchangeDialog = true },
-                        onDiamondClick = { showExchangeDialog = true }
+                        onGoldClick = { showGoldInfoDialog = true },
+                        onDiamondClick = onOpenTopUp
                     )
 
                     Surface(
@@ -896,8 +897,19 @@ fun LobbyScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showProfileDialog = false }) {
-                    Text("CLOSE", color = TextSecondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(
+                        onClick = {
+                            showProfileDialog = false
+                            onSignOut()
+                        },
+                        modifier = Modifier.testTag("profile_logout_button")
+                    ) {
+                        Text("LOG OUT", color = BooyahCrimson)
+                    }
+                    TextButton(onClick = { showProfileDialog = false }) {
+                        Text("CLOSE", color = TextSecondary)
+                    }
                 }
             }
         )
@@ -960,7 +972,7 @@ fun LobbyScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "+${def.rewardGold}G  +${def.rewardDiamonds}D",
+                                        text = if (def.rewardDiamonds > 0) "+${def.rewardGold}G  +${def.rewardDiamonds}D" else "+${def.rewardGold} GOLD",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = GoldCoin
                                     )
@@ -993,49 +1005,31 @@ fun LobbyScreen(
         )
     }
 
-    if (showExchangeDialog) {
+    if (showGoldInfoDialog) {
         AlertDialog(
-            onDismissRequest = { showExchangeDialog = false },
+            onDismissRequest = { showGoldInfoDialog = false },
             containerColor = TacticalSlate,
             title = {
-                Text("CURRENCY VAULT", style = MaterialTheme.typography.titleLarge, color = DiamondCyan)
+                Text("GOLD COINS", style = MaterialTheme.typography.titleLarge, color = GoldCoin)
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Play 3D BR Ranked, CS Ranked, Lone Wolf, or Training matches to earn Gold! Swap spare Gold into Diamonds for Diamond & Weapon Royale.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
-                    )
-                    Surface(
-                        color = CardSlate,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, DiamondCyan.copy(alpha = 0.6f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text("1,000 Gold -> 55 Diamonds", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                                Text("Instant Armory Exchange", style = MaterialTheme.typography.bodyMedium, color = DiamondCyan)
-                            }
-                            Button(
-                                onClick = onExchangeGold,
-                                colors = ButtonDefaults.buttonColors(containerColor = DiamondCyan, contentColor = NightNavy)
-                            ) {
-                                Text("SWAP", style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
-                }
+                Text(
+                    text = "Earn Gold by playing 3D BR Ranked, CS Ranked, Lone Wolf, Training, Missions & Daily Check-In! Spend Gold in Gold Royale, Store & Character recruitment. For Diamonds, tap the Diamond (+) Top-Up button.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
             },
             confirmButton = {
-                TextButton(onClick = { showExchangeDialog = false }) {
-                    Text("DONE", color = GoldCoin)
+                TextButton(onClick = {
+                    showGoldInfoDialog = false
+                    onOpenTopUp()
+                }) {
+                    Text("TOP UP DIAMONDS", color = DiamondCyan)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGoldInfoDialog = false }) {
+                    Text("CLOSE", color = GoldCoin)
                 }
             }
         )

@@ -67,7 +67,8 @@ fun CharactersScreen(
     onBack: () -> Unit,
     onEquipCharacter: (String) -> Unit,
     onBuyCharacter: (GameCharacter, Boolean) -> Unit,
-    onExchangeGold: () -> Unit
+    onOpenTopUp: () -> Unit,
+    onShowGoldHint: () -> Unit
 ) {
     val activeChar = GameCatalog.characterById(profile.equippedCharacterId)
 
@@ -81,7 +82,8 @@ fun CharactersScreen(
             gold = profile.gold,
             diamonds = profile.diamonds,
             onBack = onBack,
-            onExchangeClick = onExchangeGold
+            onGoldClick = onShowGoldHint,
+            onDiamondClick = onOpenTopUp
         )
 
         Surface(

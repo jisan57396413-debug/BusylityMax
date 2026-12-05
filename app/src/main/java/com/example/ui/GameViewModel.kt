@@ -13,6 +13,8 @@ import com.example.data.MissionProgressEntity
 import com.example.data.PlayerProfileEntity
 import com.example.data.RoyaleTab
 import com.example.data.SpinOutcome
+import com.example.data.TopUpEventReward
+import com.example.data.TopUpPackage
 import com.example.data.WeaponSkin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +60,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isSpinning = MutableStateFlow(false)
     val isSpinning: StateFlow<Boolean> = _isSpinning.asStateFlow()
+
+    private val _isProcessingTopUp = MutableStateFlow(false)
+    val isProcessingTopUp: StateFlow<Boolean> = _isProcessingTopUp.asStateFlow()
 
     private val _spinOutcome = MutableStateFlow<SpinOutcome?>(null)
     val spinOutcome: StateFlow<SpinOutcome?> = _spinOutcome.asStateFlow()
@@ -136,6 +141,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.toggleSound() }
     }
 
+    fun signInAsGuest(nicknameInput: String? = null, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.signInAsGuest(nicknameInput)
+            onComplete()
+        }
+    }
+
+    fun signOut(onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.signOut()
+            _toastMessage.value = "Signed out from Guest profile."
+            onComplete()
+        }
+    }
+
     fun claimDailyReward() {
         viewModelScope.launch {
             val (_, msg) = repository.claimDailyReward()
@@ -143,9 +163,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun exchangeGoldToDiamonds() {
+    fun performTopUp(pkg: TopUpPackage, paymentMethod: String, onDone: () -> Unit) {
+        if (_isProcessingTopUp.value) return
         viewModelScope.launch {
-            val (_, msg) = repository.exchangeGoldToDiamonds()
+            _isProcessingTopUp.value = true
+            delay(650L)
+            val (_, msg) = repository.performTopUp(pkg, paymentMethod)
+            _isProcessingTopUp.value = false
+            _toastMessage.value = msg
+            onDone()
+        }
+    }
+
+    fun claimTopUpMilestone(reward: TopUpEventReward) {
+        viewModelScope.launch {
+            val (_, msg) = repository.claimTopUpMilestone(reward)
             _toastMessage.value = msg
         }
     }
