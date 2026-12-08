@@ -21,31 +21,43 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Accept Android SDK Licenses & Ensure Platform 36
+      - name: Prepare Android SDK & Licenses
         run: |
-          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          set +o pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
           mkdir -p "$SDK_ROOT/licenses"
-          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n601085b94cd77f0b54ff86406957099ebe79c4d6\n" > "$SDK_ROOT/licenses/android-sdk-license"
-          printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n504667f4c0de7af1a06de9f4b1727b84351f2910\n" > "$SDK_ROOT/licenses/android-sdk-preview-license"
-          printf "\n33b6a2b64607f11b759f320ef9dff4ae5c47d97a\n" > "$SDK_ROOT/licenses/google-gdk-license"
-          printf "\n601085b94cd77f0b54ff86406957099ebe79c4d6\n" > "$SDK_ROOT/licenses/android-googletv-license"
-          printf "\nd975f751698a77b662f1254ddbeed3901e976f5a\n" > "$SDK_ROOT/licenses/intel-android-extra-license"
+          for hash in \
+            24333f8a63b6825ea9c5514f83c2829b004d1fee \
+            8933bad161af4178b1185d1a37fbf41ea5269c55 \
+            d56f5187479451eabf01fb78af6dfcb131a6481e \
+            601085b94cd77f0b54ff86406957099ebe79c4d6; do
+            grep -qxF "$hash" "$SDK_ROOT/licenses/android-sdk-license" 2>/dev/null || echo "$hash" >> "$SDK_ROOT/licenses/android-sdk-license"
+          done
+          for hash in \
+            84831b9409646a918e30573bab4c9c91346d8abd \
+            504667f4c0de7af1a06de9f4b1727b84351f2910; do
+            grep -qxF "$hash" "$SDK_ROOT/licenses/android-sdk-preview-license" 2>/dev/null || echo "$hash" >> "$SDK_ROOT/licenses/android-sdk-preview-license"
+          done
+          grep -qxF "33b6a2b64607f11b759f320ef9dff4ae5c47d97a" "$SDK_ROOT/licenses/google-gdk-license" 2>/dev/null || echo "33b6a2b64607f11b759f320ef9dff4ae5c47d97a" >> "$SDK_ROOT/licenses/google-gdk-license"
+
           SDKMANAGER=$(find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
           if [ -n "$SDKMANAGER" ]; then
-            (yes || true) | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-            (yes || true) | "$SDKMANAGER" --install "platform-tools" "build-tools;36.0.0" || true
-            (yes || true) | "$SDKMANAGER" --install "platforms;android-36.1" || (yes || true) | "$SDKMANAGER" --install "platforms;android-36" || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "build-tools;36.0.0" || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-36.1" || yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-36" || true
           fi
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '9.3.1'
-          validate-wrappers: false
-          cache-provider: basic
+      - name: Install Gradle 9.3.1
+        run: |
+          curl -fsSL -o /tmp/gradle.zip "https://services.gradle.org/distributions/gradle-9.3.1-bin.zip"
+          unzip -q /tmp/gradle.zip -d /tmp/gradle-dist
+          rm -f /tmp/gradle.zip
+          echo "/tmp/gradle-dist/gradle-9.3.1/bin" >> "$GITHUB_PATH"
 
       - name: Ensure debug keystore exists
         run: |
