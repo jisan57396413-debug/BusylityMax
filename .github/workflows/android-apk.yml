@@ -57,6 +57,7 @@ jobs:
           curl -fsSL -o /tmp/gradle.zip "https://services.gradle.org/distributions/gradle-9.3.1-bin.zip"
           unzip -q /tmp/gradle.zip -d /tmp/gradle-dist
           rm -f /tmp/gradle.zip
+          chmod +x /tmp/gradle-dist/gradle-9.3.1/bin/gradle
           echo "/tmp/gradle-dist/gradle-9.3.1/bin" >> "$GITHUB_PATH"
 
       - name: Ensure debug keystore exists
